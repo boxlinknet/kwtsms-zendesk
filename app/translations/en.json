@@ -72,6 +72,8 @@
     "sb_title": "Send SMS to requester",
     "sb_no_phone": "This requester has no phone number.",
     "sb_to": "To",
+    "sb_test": "Test mode (not delivered, credits held until the test is deleted)",
+    "sb_test_banner": "Test mode is on: this SMS will not reach the phone.",
     "sb_message": "Message",
     "sb_sent": "SMS sent. Message ID: {id}",
     "sb_note_ok": "kwtSMS: SMS sent to {num}. Message ID: {id}",

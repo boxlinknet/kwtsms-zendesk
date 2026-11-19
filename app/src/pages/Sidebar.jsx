@@ -17,6 +17,9 @@ export default function Sidebar({ t }) {
   // 2026-11-19 19:00 +03: sender ID picked from the account list, send needs one, zendesk-go
   const [senders, setSenders] = useState([]);
   const [sender, setSender] = useState('');
+  // 2026-11-19 18:44 +03: sidebar test mode, on by default and remembered per browser; sidebar sends were always real, zendesk-go
+  const [testMode, setTestMode] = useState(() => localStorage.getItem('kwtsms_sb_test') !== '0');
+  const toggleTest = (v) => { setTestMode(v); localStorage.setItem('kwtsms_sb_test', v ? '1' : '0'); };
 
   useEffect(() => {
     (async () => {
@@ -38,7 +41,7 @@ export default function Sidebar({ t }) {
     setBusy(true); setResult(null);
     const to = mask(num);
     try {
-      const r = await kwt('send', { sender, mobile: num, message: text, test: '0' });
+      const r = await kwt('send', { sender, mobile: num, message: text, test: testMode ? '1' : '0' });
       await note(t('sb_note_ok', { num: to, id: r['msg-id'] || '-' }));
       setResult({ ok: true, text: t('sb_sent', { id: r['msg-id'] || '-' }) });
       setMsg('');
@@ -63,6 +66,8 @@ export default function Sidebar({ t }) {
         <textarea style={inputStyle} rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} />
         <PartCounter text={text} t={t} />
       </Field>
+      <label style={{ display: 'block', margin: '6px 0' }}><input type="checkbox" checked={testMode} onChange={(e) => toggleTest(e.target.checked)} /> {t('sb_test')}</label>
+      {testMode && <Banner kind="warn">{t('sb_test_banner')}</Banner>}
       <Button isPrimary disabled={busy || !verify(num) || !text || !sender} onClick={send}>{busy ? t('sending') : t('send')}</Button>
       {result && <Banner kind={result.ok ? 'ok' : 'error'}>{result.text}</Banner>}
     </div>
