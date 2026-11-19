@@ -33,7 +33,7 @@
     },
     {
       "name": "kwtsms_password",
-      "type": "password",
+      "type": "text",
       "required": true,
       "secure": true
     }

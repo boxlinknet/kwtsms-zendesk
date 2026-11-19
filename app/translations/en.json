@@ -2,7 +2,18 @@
   "app": {
     "name": "kwtsms SMS Gateway",
     "short_description": "Send SMS for ticket events and from a ticket via kwtSMS, no server needed",
-    "long_description": "Send SMS to your customers when a ticket is created or solved, or from the ticket sidebar. The app creates one webhook and a few triggers in your own Zendesk account. Powered by kwtSMS, the SMS gateway in Kuwait."
+    "long_description": "Send SMS to your customers when a ticket is created or solved, or from the ticket sidebar. The app creates one webhook and a few triggers in your own Zendesk account. Powered by kwtSMS, the SMS gateway in Kuwait.",
+    "installation_instructions": "Enter your kwtSMS API username and password (kwtSMS account > API). Then open the kwtSMS app in the left bar, choose your Sender ID and create the triggers. Test mode is on until you switch it off.",
+    "parameters": {
+      "kwtsms_username": {
+        "label": "kwtSMS API username",
+        "helpText": "From your kwtSMS account, API page. Not your phone number."
+      },
+      "kwtsms_password": {
+        "label": "kwtSMS API password",
+        "helpText": "Stored encrypted by Zendesk. Use a separate API user for this app."
+      }
+    }
   },
   "dashboard": {
     "title": "Dashboard"
