@@ -1,86 +1,61 @@
-# kwtsms Zendesk Integration
+# kwtSMS for Zendesk
 
-[![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Zendesk](https://img.shields.io/badge/Zendesk-Marketplace-03363D?logo=zendesk&logoColor=white)](https://www.zendesk.com/marketplace/)
-[![kwtsms](https://img.shields.io/badge/kwtsms-SMS%20Gateway-FFA200)](https://www.kwtsms.com/)
+[![kwtSMS](https://img.shields.io/badge/kwtSMS-SMS%20Gateway-FFA200)](https://www.kwtsms.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-SMS notifications for Zendesk ticket events via the kwtsms gateway.
+Send SMS from Zendesk through [kwtSMS](https://www.kwtsms.com/): automatically on ticket events, or by hand from the ticket sidebar. No server of ours is involved.
 
-## Features
+## How it works (no server)
 
-- Automatic SMS on ticket events (new, status change, agent reply, assignment)
-- Customizable message templates with placeholders (English + Arabic)
-- Per-event toggle controls
-- SMS delivery logs with filtering
-- Multi-tenant: serves multiple Zendesk accounts
-- Auto-provisioned Zendesk triggers
+- The app runs inside Zendesk (Zendesk App Framework). It talks to kwtSMS through the Zendesk app proxy, with your kwtSMS API login kept in the app's secure settings.
+- For automatic SMS, the Setup screen creates one Zendesk webhook ("kwtSMS: send") and three triggers in your own Zendesk account. Zendesk fires the webhook, and kwtSMS sends the SMS. The webhook password is stored encrypted by Zendesk.
+- The app stores nothing itself. Settings (Sender ID, templates, test mode) are kept inside the triggers.
 
-## Structure
+## Setup
 
-- `server/` - Express.js backend (webhook processing, REST API, SMS sending)
-- `app/` - ZAF React app (admin UI inside Zendesk)
+1. Install the app and enter your kwtSMS API username and password in its settings (a separate kwtSMS API user for Zendesk is recommended).
+2. Open the kwtSMS app in the Zendesk navigation bar. On the Dashboard check the balance and send a test message to your own number.
+3. Setup tab (Zendesk administrators only): pick a Sender ID, type the API username and password once, press "Create webhook and triggers". Everything is created inactive.
+4. Templates tab: review the English and Arabic text. Arabic is used when the requester's language is Arabic. The live counter shows SMS parts (GSM-7 160/153, Unicode 70/67). Default templates contain only the ticket number and status.
+5. Setup tab: tick the events you want and press Activate.
 
-## Development Setup
+Ticket sidebar: "Send SMS to requester" sends to the requester's phone (normalized to digits only) and writes an internal note with the message ID or error code and the number masked except the last 3 digits.
 
-1. `npm install` (installs both workspaces)
-2. Copy `.env.example` to `server/.env` and fill in values
-3. `npm run dev:server` to start backend
-4. `npm run dev:app` to start ZAF app dev server
-5. Install ZCLI: `npm install -g @zendesk/zcli`
-6. Run ZAF locally: `cd app && npx @zendesk/zcli apps:server dist`
+## What the app creates, and how to remove it
 
-## Production Deployment
+| Object | Name | Default |
+|--------|------|---------|
+| Webhook | kwtSMS: send | active (nothing calls it until a trigger is active) |
+| Trigger | kwtSMS: ticket created | inactive |
+| Trigger | kwtSMS: ticket solved | inactive |
+| Trigger | kwtSMS: agent public reply | inactive, off by default |
 
-### Backend (Express.js)
+Each trigger skips tickets tagged `no_sms`. Created and solved send once per ticket (tags `kwtsms_sent_created`, `kwtsms_sent_solved`). To remove everything press "Remove everything kwtSMS created" on the Setup tab: it deletes only objects whose name starts with "kwtSMS:". The tags stay on tickets.
 
-```bash
-# On your cPanel server with PM2 + Cloudflare tunnel
-cd server
-cp ../.env.example .env   # Fill in production values
-pm2 start ecosystem.config.js
-pm2 save
+## Test mode
 
-# Cloudflare tunnel (already configured)
-cloudflared tunnel --url http://localhost:3000
-```
+Test mode is on by default: every trigger sends `test` = "1", so nothing is delivered and no credits are used. A banner shows while it is on. Switch it off in Setup, then press "Save settings to triggers". The Dashboard test send is always test mode.
 
-### ZAF App (Zendesk Marketplace)
+## Known limits
 
-```bash
-# Build and package
-npm run build:app
-cd app
-npx @zendesk/zcli apps:validate dist
-npx @zendesk/zcli apps:package dist
+- The Zendesk webhook log keeps 7 days. Trigger sends are not noted on the ticket; the once-only tag is the record.
+- A duplicate SMS is possible only if kwtSMS times out and Zendesk retries.
+- The reply trigger has no once-per-ticket guard; every public agent reply sends.
+- Sidebar sends are real sends (not test mode).
+- Login in headers (`Authorization: Basic` for the webhook, a header pair for the app proxy) needs the matching kwtSMS API support.
 
-# Upload the .zip from app/tmp/ to Zendesk Marketplace
-```
-
-### Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `PORT` | Server port (default: 3000) |
-| `ENCRYPTION_KEY` | 64-char hex string for AES-256 encryption |
-| `ZENDESK_CLIENT_ID` | OAuth client ID from Zendesk |
-| `ZENDESK_CLIENT_SECRET` | OAuth client secret |
-| `ZENDESK_REDIRECT_URI` | OAuth callback URL |
-| `WEBHOOK_BASE_URL` | Public URL of your backend |
-| `WEBHOOK_SIGNING_SECRET` | Secret for webhook signature verification |
-| `TEST_PHONE` | Phone number for testing |
-| `DB_PATH` | SQLite database file path |
-
-## Testing
-
-All tests hit the real kwtsms API with `test=1` (no mocks):
+## Development
 
 ```bash
-cd server
-KWTSMS_TEST_USER=your_user KWTSMS_TEST_PASS=your_pass node --test tests/*.test.js
+npm install
+npm test            # unit tests (node --test), no network
+npm run build:app   # production build into app/dist (manifest, translations, assets included)
+cd app && npx @zendesk/zcli apps:validate dist   # needs zcli login or ZENDESK_* env vars
 ```
+
+Constants (header names, AUTH_IN_BODY flag, templates) are in `app/src/lib/constants.js`.
 
 ## License
 

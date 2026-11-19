@@ -1,74 +1,62 @@
-import React, { useEffect, useState } from 'react';
+// 2026-11-19 18:46 +03: rewritten, balance + sender IDs + test send via ZAF proxy, zendesk-go
+import React, { useCallback, useEffect, useState } from 'react';
+import { Button } from '@zendeskgarden/react-buttons';
 import { useApi } from '../hooks/useApi';
-import GatewayStatus from '../components/GatewayStatus';
-import EventToggle from '../components/EventToggle';
+import { Banner, Card, Field, inputStyle } from '../components/ui';
+import { normalize, verify } from '../lib/phone';
+import { cleanMessage } from '../lib/message';
+import { LOW_CREDIT_THRESHOLD } from '../lib/constants';
 
-function StatCard({ label, value, unit, color }) {
-  return (
-    <div style={{
-      background: 'white', borderRadius: '8px', padding: '16px',
-      border: '1px solid #d8dcde', textAlign: 'center',
-    }}>
-      <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#87929d', letterSpacing: '0.5px' }}>{label}</div>
-      <div style={{ fontSize: '1.8rem', fontWeight: 700, color: color || '#2f3941', margin: '4px 0' }}>{value}</div>
-      <div style={{ fontSize: '11px', color: '#87929d' }}>{unit}</div>
-    </div>
-  );
-}
+export default function Dashboard({ t, kwt: kwtState }) {
+  const { kwt } = useApi();
+  const [balance, setBalance] = useState(null);
+  const [senders, setSenders] = useState([]);
+  const [err, setErr] = useState(null);
+  const [number, setNumber] = useState('');
+  const [msg, setMsg] = useState(t('test_default'));
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-export default function Dashboard() {
-  const { get, put } = useApi();
-  const [data, setData] = useState(null);
-
-  const fetchDashboard = async () => {
+  const load = useCallback(async () => {
+    setErr(null);
     try {
-      const result = await get('/api/dashboard');
-      setData(result);
-    } catch (err) {
-      console.error('Dashboard fetch failed:', err);
-    }
-  };
+      const b = await kwt('balance');
+      setBalance(Number(b.available));
+      const s = await kwt('senderid');
+      setSenders(s.senderid || []);
+    } catch (e) { setErr(e.message || String(e)); }
+  }, [kwt]);
+  useEffect(() => { load(); }, [load]);
 
-  useEffect(() => { fetchDashboard(); }, []);
-
-  const handleToggle = async (eventType, enabled) => {
+  const sendTest = async () => {
+    setBusy(true); setResult(null);
     try {
-      await put(`/api/events/${eventType}`, { is_enabled: enabled });
-      fetchDashboard();
-    } catch (err) {
-      console.error('Toggle failed:', err);
-    }
+      if (!verify(number)) throw new Error('number');
+      // test=1 always: the dashboard never sends a real SMS
+      const r = await kwt('send', { sender: (kwtState.cfg.sender || senders[0] || ''), mobile: normalize(number), message: cleanMessage(msg), test: '1' });
+      setResult({ ok: true, text: t('test_ok', { id: r['msg-id'] || '-' }) });
+    } catch (e) { setResult({ ok: false, text: t('error', { e: e.message }) }); }
+    setBusy(false);
   };
-
-  if (!data) return <p style={{ padding: '16px', color: '#87929d' }}>Loading...</p>;
 
   return (
     <div>
-      <GatewayStatus
-        isConnected={data.is_connected}
-        balance={data.balance}
-        testMode={data.test_mode}
-      />
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
-        <StatCard label="Balance" value={data.balance} unit="KWD" />
-        <StatCard label="Sent Today" value={data.sent_today} unit="messages" />
-        <StatCard label="Failed" value={data.failed_24h} unit="last 24h"
-          color={data.failed_24h > 0 ? '#cc3340' : undefined} />
-      </div>
-
-      <div style={{ background: 'white', borderRadius: '8px', padding: '16px', border: '1px solid #d8dcde' }}>
-        <h3 style={{ margin: '0 0 12px', fontSize: '13px', color: '#2f3941' }}>SMS Event Toggles</h3>
-        {(data.toggles || []).map((t) => (
-          <EventToggle
-            key={t.event_type}
-            eventType={t.event_type}
-            label={t.label || t.event_type}
-            isEnabled={t.is_enabled}
-            onChange={handleToggle}
-          />
-        ))}
-      </div>
+      {kwtState.cfg.test && <Banner kind="warn">{t('test_mode_banner')}</Banner>}
+      {err && <Banner kind="error">{err.includes('{{') || /undefined|Forbidden|401|403/.test(err) ? t('creds_missing') : t('error', { e: err })}</Banner>}
+      {balance !== null && balance < LOW_CREDIT_THRESHOLD && <Banner kind="warn">{t('low_credit', { n: balance })}</Banner>}
+      <Card title={t('balance')}>
+        <div style={{ fontSize: 28, fontWeight: 700 }}>{balance === null ? '-' : balance} <small style={{ fontSize: 12, color: '#68737d' }}>{t('balance_unit')}</small></div>
+        <Button size="small" onClick={load}>{t('refresh')}</Button>
+      </Card>
+      <Card title={t('sender_ids')}>
+        {senders.length ? senders.join(', ') : t('no_sender_ids')}
+      </Card>
+      <Card title={t('test_send')}>
+        <Field label={t('test_number')}><input style={inputStyle} dir="ltr" placeholder="965XXXXXXXX" value={number} onChange={(e) => setNumber(e.target.value)} /></Field>
+        <Field label={t('test_message')}><input style={inputStyle} value={msg} onChange={(e) => setMsg(e.target.value)} /></Field>
+        <Button isPrimary disabled={busy || !number} onClick={sendTest}>{busy ? t('sending') : t('send')}</Button>
+        {result && <Banner kind={result.ok ? 'ok' : 'error'}>{result.text}</Banner>}
+      </Card>
     </div>
   );
 }

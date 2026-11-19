@@ -1,15 +1,15 @@
 {
   "name": "kwtsms-zendesk",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
-  "description": "kwtsms SMS Gateway integration for Zendesk",
-  "workspaces": ["server", "app"],
+  "description": "kwtSMS SMS gateway app for Zendesk (no server)",
+  "workspaces": [
+    "app"
+  ],
   "scripts": {
-    "dev:server": "npm run dev --workspace=server",
     "dev:app": "npm run dev --workspace=app",
     "build:app": "npm run build --workspace=app",
-    "start": "npm run start --workspace=server",
-    "test": "npm test --workspace=server"
+    "test": "npm test --workspace=app"
   },
   "author": "kwtSMS <support@kwtsms.com>",
   "license": "MIT"

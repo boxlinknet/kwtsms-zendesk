@@ -5,7 +5,7 @@
     "email": "support@kwtsms.com",
     "url": "https://www.kwtsms.com"
   },
-  "version": "0.5.0",
+  "version": "0.6.0",
   "frameworkVersion": "2.0",
   "defaultLocale": "en",
   "private": false,
@@ -18,20 +18,27 @@
         "autoLoad": true,
         "flexible": true
       },
-      "background": {
+      "ticket_sidebar": {
         "url": "assets/iframe.html",
-        "autoLoad": true
+        "flexible": true
       }
     }
   },
   "parameters": [
     {
-      "name": "backend_url",
+      "name": "kwtsms_username",
       "type": "text",
       "required": true,
-      "secure": false,
-      "default": "https://your-backend-url.com"
+      "secure": true
+    },
+    {
+      "name": "kwtsms_password",
+      "type": "password",
+      "required": true,
+      "secure": true
     }
   ],
-  "domainWhitelist": []
+  "domainWhitelist": [
+    "www.kwtsms.com"
+  ]
 }

@@ -1,11 +1,86 @@
 {
   "app": {
     "name": "بوابة الرسائل القصيرة kwtsms",
-    "short_description": "إرسال إشعارات SMS لأحداث التذاكر عبر kwtsms",
-    "long_description": "إرسال إشعارات SMS تلقائيا للعملاء والوكلاء عند حدوث أحداث التذاكر في Zendesk. مدعوم من kwtsms، بوابة الرسائل القصيرة الرائدة في الكويت."
+    "short_description": "إرسال رسائل SMS لأحداث التذاكر ومن التذكرة عبر kwtSMS، بدون خادم",
+    "long_description": "أرسل رسائل SMS إلى عملائك عند إنشاء التذكرة أو حلها، أو من الشريط الجانبي للتذكرة. ينشئ التطبيق webhook واحدا وبعض المشغلات (triggers) داخل حساب Zendesk الخاص بك. مدعوم من kwtSMS، بوابة الرسائل القصيرة في الكويت."
   },
-  "dashboard": { "title": "لوحة التحكم" },
-  "settings": { "title": "الإعدادات" },
-  "templates": { "title": "القوالب" },
-  "logs": { "title": "السجلات" }
+  "dashboard": {
+    "title": "لوحة التحكم"
+  },
+  "settings": {
+    "title": "الإعدادات"
+  },
+  "templates": {
+    "title": "القوالب"
+  },
+  "setup": {
+    "title": "الإعداد"
+  },
+  "ui": {
+    "balance": "الرصيد",
+    "balance_unit": "رصيد",
+    "low_credit": "الرصيد منخفض: تبقى {n}. اشحن رصيدك لمتابعة الإرسال.",
+    "sender_ids": "أسماء المرسل",
+    "no_sender_ids": "لا يوجد اسم مرسل في هذا الحساب.",
+    "test_mode_banner": "وضع التجربة مفعل. لا تصل أي رسالة إلى الجوال ولا يُخصم أي رصيد. أوقفه من الإعداد عندما تكون جاهزا.",
+    "creds_missing": "أدخل اسم مستخدم وكلمة مرور واجهة kwtSMS في إعدادات التطبيق.",
+    "test_send": "إرسال تجريبي",
+    "test_number": "رقم التجربة",
+    "test_message": "نص التجربة",
+    "test_default": "تجربة من Zendesk",
+    "send": "إرسال",
+    "sending": "جار الإرسال...",
+    "test_ok": "تم قبول التجربة (وضع التجربة، لم تُسلَّم أي رسالة). رقم الرسالة: {id}",
+    "error": "خطأ: {e}",
+    "loading": "جار التحميل...",
+    "refresh": "تحديث",
+    "admin_only": "الإعداد متاح لمديري Zendesk فقط. اطلب من المدير فتح هذه الشاشة.",
+    "forbidden": "رفض Zendesk الطلب (403). صلاحيتك لا تسمح بإدارة webhooks والمشغلات.",
+    "will_create": "ما الذي سيتم إنشاؤه في حساب Zendesk الخاص بك",
+    "create_list": "webhook واحد باسم \"kwtSMS: send\" يرسل إلى www.kwtsms.com. وثلاثة مشغلات (triggers) غير مفعلة: \"kwtSMS: ticket created\" و\"kwtSMS: ticket solved\" و\"kwtSMS: agent public reply\". كل مشغل يتجاوز التذاكر الموسومة no_sms ويرسل مرة واحدة لكل تذكرة (الوسمان kwtsms_sent_created و kwtsms_sent_solved). مشغل الرد متوقف افتراضيا.",
+    "password_note": "تُرسل كلمة المرور من متصفحك مباشرة إلى Zendesk الذي يخزنها مشفرة. لا يخزنها هذا التطبيق. استخدم مستخدم واجهة kwtSMS منفصلا لـ Zendesk.",
+    "api_username": "اسم مستخدم واجهة kwtSMS",
+    "api_password": "كلمة مرور واجهة kwtSMS",
+    "sender_id": "اسم المرسل",
+    "test_mode": "وضع التجربة (test=1 في كل مشغل)",
+    "create": "إنشاء webhook والمشغلات",
+    "creating": "جار الإنشاء...",
+    "created": "تم الإنشاء. جميع المشغلات غير مفعلة حتى تقوم بتفعيلها.",
+    "exists": "الإعداد موجود. يمكنك تغيير الإعدادات وتطبيقها أدناه.",
+    "apply": "حفظ الإعدادات في المشغلات",
+    "applied": "تم الحفظ.",
+    "activate": "تفعيل",
+    "deactivate": "إيقاف الكل",
+    "activated": "تم التفعيل.",
+    "deactivated": "جميع مشغلات kwtSMS متوقفة.",
+    "state_active": "مفعل",
+    "state_inactive": "متوقف",
+    "trigger_created": "إنشاء تذكرة",
+    "trigger_solved": "حل التذكرة",
+    "trigger_reply": "رد عام من الوكيل",
+    "remove": "حذف كل ما أنشأه kwtSMS",
+    "remove_confirm": "سيتم حذف webhook ومشغلات kwtSMS من حساب Zendesk الخاص بك. هل تريد المتابعة؟",
+    "removed": "تم حذف {t} مشغلات و{w} webhook.",
+    "new_password": "كلمة مرور جديدة (فقط إذا تغيرت)",
+    "tpl_en": "الإنجليزية",
+    "tpl_ar": "العربية",
+    "tpl_note": "تُرسل العربية عندما تكون لغة صاحب الطلب العربية، وإلا الإنجليزية. استخدم {{ticket.id}} و {{ticket.status}} فقط؛ لا يُنصح بنص حر من التذاكر.",
+    "chars": "{n} حرفا",
+    "parts": "{p} رسالة",
+    "enc_gsm7": "GSM-7 (160 / 153)",
+    "enc_unicode": "يونيكود (70 / 67)",
+    "sb_title": "إرسال SMS إلى صاحب الطلب",
+    "sb_no_phone": "ليس لصاحب الطلب رقم هاتف.",
+    "sb_to": "إلى",
+    "sb_message": "الرسالة",
+    "sb_sent": "تم إرسال الرسالة. رقم الرسالة: {id}",
+    "sb_note_ok": "kwtSMS: تم إرسال SMS إلى {num}. رقم الرسالة: {id}",
+    "sb_note_err": "kwtSMS: فشل إرسال SMS إلى {num}. {e}",
+    "setup_first": "أكمل الإعداد أولا ثم استخدم التبويبات.",
+    "tab_setup_required": "الإعداد يتطلب مديرا",
+    "settings_title": "الإعدادات",
+    "dashboard_title": "لوحة التحكم",
+    "setup_title": "الإعداد",
+    "templates_title": "القوالب"
+  }
 }

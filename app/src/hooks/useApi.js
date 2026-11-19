@@ -1,50 +1,42 @@
-import { useState, useCallback } from 'react';
+// 2026-11-19 18:34 +03: rewritten for no-server: kwtSMS via ZAF proxy, Zendesk via /api/v2 as the logged-in user, zendesk-go
+import { useCallback, useMemo } from 'react';
 import { useZafClient } from './useZafClient';
+import { API_BASE, HEADER_USERNAME, HEADER_PASSWORD } from '../lib/constants';
+import { kwtHeaders, kwtBody } from '../lib/builders';
 
 export function useApi() {
   const client = useZafClient();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
 
-  const request = useCallback(async (method, path, data = null) => {
-    if (!client) return null;
-    setLoading(true);
-    setError(null);
-
-    try {
-      const metadata = await client.metadata();
-      const backendUrl = metadata.settings.backend_url;
-      const context = await client.context();
-
-      const options = {
-        url: `${backendUrl}${path}`,
-        type: method,
-        contentType: 'application/json',
-        headers: {
-          Authorization: `Bearer ${context.encodedToken || ''}`,
-        },
-        secure: true,
-      };
-
-      if (data) {
-        options.data = JSON.stringify(data);
-      }
-
-      const response = await client.request(options);
-      setLoading(false);
-      return response;
-    } catch (err) {
-      const message = err.responseJSON?.error || err.message || 'Request failed';
-      setError(message);
-      setLoading(false);
-      throw err;
+  // kwtSMS call. endpoint e.g. 'balance', 'senderid', 'send'. Secure settings fill the placeholders.
+  const kwt = useCallback(async (endpoint, fields = {}) => {
+    const res = await client.request({
+      url: `${API_BASE}/${endpoint}/`,
+      type: 'POST',
+      contentType: 'application/json',
+      secure: true,
+      headers: kwtHeaders(),
+      data: JSON.stringify(kwtBody(fields)),
+    });
+    // The gateway answers 200 with result ERROR and a code; surface it as an exception.
+    if (res && res.result === 'ERROR') {
+      const e = new Error(`${res.code || 'ERR'}: ${res.description || 'kwtSMS error'}`);
+      e.code = res.code;
+      throw e;
     }
+    return res;
   }, [client]);
 
-  const get = useCallback((path) => request('GET', path), [request]);
-  const put = useCallback((path, data) => request('PUT', path, data), [request]);
-  const post = useCallback((path, data) => request('POST', path, data), [request]);
-  const del = useCallback((path) => request('DELETE', path), [request]);
+  // Zendesk API call as the logged-in user (no secure flag, no proxy).
+  const zd = useCallback(async (method, path, data) => {
+    const opts = { url: path, type: method, contentType: 'application/json' };
+    if (data !== undefined) opts.data = JSON.stringify(data);
+    return client.request(opts);
+  }, [client]);
 
-  return { get, put, post, del, loading, error };
+  return useMemo(() => ({ client, kwt, zd, HEADER_USERNAME, HEADER_PASSWORD }), [client, kwt, zd]);
+}
+
+// True when a ZAF request error is an HTTP 403 (not an admin).
+export function isForbidden(err) {
+  return !!err && (err.status === 403 || err.statusCode === 403);
 }

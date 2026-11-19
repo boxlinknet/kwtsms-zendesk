@@ -1,11 +1,86 @@
 {
   "app": {
     "name": "kwtsms SMS Gateway",
-    "short_description": "Send SMS notifications for ticket events via kwtsms",
-    "long_description": "Automatically send SMS notifications to customers and agents when ticket events occur in Zendesk. Powered by kwtsms, the leading SMS gateway in Kuwait."
+    "short_description": "Send SMS for ticket events and from a ticket via kwtSMS, no server needed",
+    "long_description": "Send SMS to your customers when a ticket is created or solved, or from the ticket sidebar. The app creates one webhook and a few triggers in your own Zendesk account. Powered by kwtSMS, the SMS gateway in Kuwait."
   },
-  "dashboard": { "title": "Dashboard" },
-  "settings": { "title": "Settings" },
-  "templates": { "title": "Templates" },
-  "logs": { "title": "Logs" }
+  "dashboard": {
+    "title": "Dashboard"
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "templates": {
+    "title": "Templates"
+  },
+  "setup": {
+    "title": "Setup"
+  },
+  "ui": {
+    "balance": "Balance",
+    "balance_unit": "credits",
+    "low_credit": "Low balance: {n} credits left. Top up to keep sending.",
+    "sender_ids": "Sender IDs",
+    "no_sender_ids": "No Sender ID found on this account.",
+    "test_mode_banner": "Test mode is ON. Nothing is delivered to a handset and no credits are used. Switch it off in Setup when you are ready.",
+    "creds_missing": "Enter your kwtSMS API username and password in the app settings (Apps > Manage > kwtSMS).",
+    "test_send": "Send test",
+    "test_number": "Test number",
+    "test_message": "Test message",
+    "test_default": "Test from Zendesk",
+    "send": "Send",
+    "sending": "Sending...",
+    "test_ok": "Test accepted (test mode, nothing delivered). Message ID: {id}",
+    "error": "Error: {e}",
+    "loading": "Loading...",
+    "refresh": "Refresh",
+    "admin_only": "Setup is for Zendesk administrators only. Ask an admin to open this screen.",
+    "forbidden": "Zendesk refused the request (403). Your role cannot manage webhooks and triggers.",
+    "will_create": "What this will create in your Zendesk account",
+    "create_list": "One webhook named \"kwtSMS: send\" that posts to www.kwtsms.com. Three triggers, all inactive: \"kwtSMS: ticket created\", \"kwtSMS: ticket solved\", \"kwtSMS: agent public reply\". Each trigger skips tickets tagged no_sms and sends once per ticket (tags kwtsms_sent_created and kwtsms_sent_solved). The reply trigger is off by default.",
+    "password_note": "The password is sent by your browser straight to Zendesk, which stores it encrypted. This app never stores it. Use a separate kwtSMS API user for Zendesk.",
+    "api_username": "kwtSMS API username",
+    "api_password": "kwtSMS API password",
+    "sender_id": "Sender ID",
+    "test_mode": "Test mode (test=1 in every trigger)",
+    "create": "Create webhook and triggers",
+    "creating": "Creating...",
+    "created": "Created. All triggers are inactive until you activate them.",
+    "exists": "Already set up. You can change settings and apply them below.",
+    "apply": "Save settings to triggers",
+    "applied": "Saved.",
+    "activate": "Activate",
+    "deactivate": "Deactivate all",
+    "activated": "Activated.",
+    "deactivated": "All kwtSMS triggers are inactive.",
+    "state_active": "active",
+    "state_inactive": "inactive",
+    "trigger_created": "Ticket created",
+    "trigger_solved": "Ticket solved",
+    "trigger_reply": "Agent public reply",
+    "remove": "Remove everything kwtSMS created",
+    "remove_confirm": "This deletes the kwtSMS webhook and triggers from your Zendesk account. Continue?",
+    "removed": "Removed {t} triggers and {w} webhook.",
+    "new_password": "New password (only if it changed)",
+    "tpl_en": "English",
+    "tpl_ar": "Arabic",
+    "tpl_note": "Arabic is sent when the requester's language is Arabic, English otherwise. Use only {{ticket.id}} and {{ticket.status}}; free text from tickets is not recommended.",
+    "chars": "{n} characters",
+    "parts": "{p} part(s)",
+    "enc_gsm7": "GSM-7 (160 / 153)",
+    "enc_unicode": "Unicode (70 / 67)",
+    "sb_title": "Send SMS to requester",
+    "sb_no_phone": "This requester has no phone number.",
+    "sb_to": "To",
+    "sb_message": "Message",
+    "sb_sent": "SMS sent. Message ID: {id}",
+    "sb_note_ok": "kwtSMS: SMS sent to {num}. Message ID: {id}",
+    "sb_note_err": "kwtSMS: SMS to {num} failed. {e}",
+    "setup_first": "Set up first, then use the tabs.",
+    "tab_setup_required": "Admin setup required",
+    "settings_title": "Settings",
+    "dashboard_title": "Dashboard",
+    "setup_title": "Setup",
+    "templates_title": "Templates"
+  }
 }
