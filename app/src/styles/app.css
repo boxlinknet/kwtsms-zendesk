@@ -1,7 +1,36 @@
+/* 2026-11-19 18:44 +03: base page styles, zendesk-go */
+/* 2026-12-06 10:06 +03: colour tokens, light on :root with the old literal as fallback, dark under [data-theme=dark] set by lib/theme.js from Zendesk's colorScheme, #2225 */
+:root {
+  --kwt-surface: #fff;
+  --kwt-text: #2f3941;
+  --kwt-text-muted: #68737d;
+  --kwt-border: #d8dcde;
+  --kwt-border-strong: #c2c8cc;
+  --kwt-info-bg: #e9f1f9;
+  --kwt-warn-bg: #fff4e0;
+  --kwt-error-bg: #fbe9ea;
+  --kwt-ok-bg: #e6f5ea;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --kwt-surface: #1f2326;
+  --kwt-text: #e9ebed;
+  --kwt-text-muted: #a8b0b6;
+  --kwt-border: #49545c;
+  --kwt-border-strong: #5c6970;
+  --kwt-info-bg: #1b3247;
+  --kwt-warn-bg: #44351a;
+  --kwt-error-bg: #4a2227;
+  --kwt-ok-bg: #1d3a28;
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   padding: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--kwt-surface, #fff);
+  color: var(--kwt-text, #2f3941);
 }
 
 #root {

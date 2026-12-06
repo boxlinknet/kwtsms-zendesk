@@ -1,4 +1,5 @@
 // 2026-11-19 18:46 +03: rewritten, balance + sender IDs + test send via ZAF proxy, zendesk-go
+// 2026-12-06 10:07 +03: muted text colour via var(--kwt-text-muted), #2225
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '@zendeskgarden/react-buttons';
 import { useApi } from '../hooks/useApi';
@@ -45,7 +46,7 @@ export default function Dashboard({ t, kwt: kwtState }) {
       {err && <Banner kind="error">{err.includes('{{') || /undefined|Forbidden|401|403/.test(err) ? t('creds_missing') : t('error', { e: err })}</Banner>}
       {balance !== null && balance < LOW_CREDIT_THRESHOLD && <Banner kind="warn">{t('low_credit', { n: balance })}</Banner>}
       <Card title={t('balance')}>
-        <div style={{ fontSize: 28, fontWeight: 700 }}>{balance === null ? '-' : balance} <small style={{ fontSize: 12, color: '#68737d' }}>{t('balance_unit')}</small></div>
+        <div style={{ fontSize: 28, fontWeight: 700 }}>{balance === null ? '-' : balance} <small style={{ fontSize: 12, color: 'var(--kwt-text-muted, #68737d)' }}>{t('balance_unit')}</small></div>
         <Button size="small" onClick={load}>{t('refresh')}</Button>
       </Card>
       <Card title={t('sender_ids')}>

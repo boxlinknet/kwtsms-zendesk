@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Setup from './pages/Setup';
 import Templates from './pages/Templates';
 import Sidebar from './pages/Sidebar';
+import Themed from './Themed';
 import { ZafProvider, useZafClient } from './hooks/useZafClient';
 import { useKwtState } from './hooks/useKwtState';
 import { makeT, isRtl } from './lib/i18n';
@@ -49,5 +50,6 @@ function Shell() {
 }
 
 export default function App() {
-  return <ZafProvider><Shell /></ZafProvider>;
+  // 2026-12-06 10:06 +03: Themed wraps Shell (Garden theme + data-theme follow Zendesk dark mode), #2225
+  return <ZafProvider><Themed><Shell /></Themed></ZafProvider>;
 }

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Light and dark: the app follows the Zendesk agent workspace colour scheme (Garden theme plus our own colours), 2026-12-06 10:14 +03, #2225.
+
 ## [0.6.0] - 2026-11-19
 
 ### Changed
