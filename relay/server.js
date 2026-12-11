@@ -31,6 +31,8 @@ function envInt(name, dflt) {
 function defaultConfig() {
   return {
     port: envInt('PORT', 8080),
+    // Loopback by default: the reverse proxy runs on the same host. TRUST_PROXY needs a loopback HOST.
+    host: process.env.HOST || '127.0.0.1',
     apiBase: (process.env.API_BASE || 'https://www.kwtsms.com/API').replace(/\/+$/, ''),
     trustProxy: !!process.env.TRUST_PROXY,
     maxBody: 16 * 1024,
@@ -358,7 +360,11 @@ function installProcessHandlers() {
 if (require.main === module) {
   installProcessHandlers();
   const { server, cfg } = createRelay();
-  server.listen(cfg.port, () => console.log(`kwtsms relay listening on ${cfg.port}`));
+  if (cfg.trustProxy && !/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(cfg.host)) {
+    console.error('refused: TRUST_PROXY needs HOST on loopback (anyone reaching the port could fake X-Forwarded-For)');
+    process.exit(1);
+  }
+  server.listen(cfg.port, cfg.host, () => console.log(`kwtsms relay listening on ${cfg.host}:${cfg.port}`));
 }
 
 module.exports = { createRelay, parseBasic, ipAllowed };

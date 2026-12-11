@@ -38,6 +38,7 @@ Node 18 or newer. Put it behind an HTTPS proxy.
 | Env | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | 8080 | listen port |
+| `HOST` | `127.0.0.1` | listen address; keep loopback behind a proxy on the same host (with `TRUST_PROXY` set, a non-loopback `HOST` is refused) |
 | `API_BASE` | `https://www.kwtsms.com/API` | kwtSMS API base |
 | `TRUST_PROXY` | unset | when set, the source IP is the last `X-Forwarded-For` entry (the one your proxy added) |
 | `MAX_MESSAGE_CHARS` | 1000 | message length cap |
