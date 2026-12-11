@@ -153,6 +153,15 @@ test('failed-login global budget', async () => {
   s.close();
 });
 
+test('a login that worked before passes while others flood bad logins', async () => {
+  const s = await setup({ failPerUser: 2, failPerIp: 2, failGlobal: 2 });
+  assert.strictEqual((await post(s, 'balance')).status, 200); // alice/good is now known
+  for (let i = 0; i < 3; i++) await post(s, 'balance', { user: 'alice', pass: 'bad' + i });
+  assert.strictEqual((await post(s, 'balance', { user: 'other' })).status, 429);
+  assert.strictEqual((await post(s, 'balance')).status, 200);
+  s.close();
+});
+
 test('X-Forwarded-For is ignored unless TRUST_PROXY is on', async () => {
   const s = await setup({ failPerUser: 100, failPerIp: 2, failGlobal: 100 });
   for (let i = 0; i < 2; i++) await post(s, 'balance', { user: 'u' + i, pass: 'bad', headers: { 'X-Forwarded-For': '10.0.0.' + i } });

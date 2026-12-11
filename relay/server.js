@@ -100,12 +100,17 @@ function createRelay(overrides = {}) {
   const sendMin = new Counters(60000);
   const sendDay = new Counters(24 * 3600 * 1000);
   const dedupe = new Map(); // key -> { at, promise }
+  // Logins (hashed) the API accepted in the last 24 h. They skip the failed-login guards, so a flood of bad
+  // logins from others never locks out a customer whose login works.
+  const good = new Map(); // sha(username, password) -> time of last success
+  const GOOD_TTL_MS = 24 * 3600 * 1000;
   const userAgent = buildUserAgent('kwtsms-zendesk-relay/0.1.0');
 
   const sweeper = setInterval(() => {
     const now = Date.now();
     for (const c of [failUser, failIp, failGlobal, sendMin, sendDay]) c.sweep(now);
     for (const [k, v] of dedupe) if (now - v.at >= cfg.dedupeTtlMs) dedupe.delete(k);
+    for (const [k, t] of good) if (now - t >= GOOD_TTL_MS) good.delete(k);
   }, 15000);
   sweeper.unref();
 
@@ -203,7 +208,9 @@ function createRelay(overrides = {}) {
     // Failed-login guards run before the API is called, so the relay address is never banned for everyone.
     const ip = sourceIp(req);
     const uKey = sha('u', login.username);
-    if (failUser.get(uKey) >= cfg.failPerUser || failIp.get(ip) >= cfg.failPerIp || failGlobal.get('g') >= cfg.failGlobal) {
+    const gKey = sha('g', login.username, login.password);
+    const known = good.has(gKey) && Date.now() - good.get(gKey) < GOOD_TTL_MS;
+    if (!known && (failUser.get(uKey) >= cfg.failPerUser || failIp.get(ip) >= cfg.failPerIp || failGlobal.get('g') >= cfg.failGlobal)) {
       fail(res, 'throttled');
       return;
     }
@@ -250,7 +257,12 @@ function createRelay(overrides = {}) {
       dedupe.set(dedupeKey, { at: Date.now(), promise: work });
     }
     const out = await work;
-    if (out.code === AUTH_FAILED_CODE) { failUser.add(uKey); failIp.add(ip); failGlobal.add('g'); }
+    if (out.code === AUTH_FAILED_CODE) {
+      failUser.add(uKey); failIp.add(ip); failGlobal.add('g'); good.delete(gKey);
+    } else if (out.status === 200) {
+      if (!good.has(gKey) && good.size >= cfg.dedupeMax) good.delete(good.keys().next().value);
+      good.set(gKey, Date.now());
+    }
     reply(res, out.status, out.body);
   }
 
