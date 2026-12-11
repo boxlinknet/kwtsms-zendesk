@@ -1,0 +1,286 @@
+'use strict';
+// kwtSMS relay for the Zendesk app: turns HTTP Basic auth into the login the kwtSMS API
+// wants in its JSON body. Stateless: nothing is written to disk, the login lives in memory
+// for the length of one request, and it is never logged.
+//
+// Zendesk can send a login only in a header (app secure settings and trigger webhooks both
+// support Basic auth), and the kwtSMS API reads the login only from the JSON body.
+//
+// Zendesk webhook facts used below (developer.zendesk.com, webhooks section):
+//  - every webhook request carries x-zendesk-webhook-invocation-id
+//    https://developer.zendesk.com/documentation/event-connectors/webhooks/anatomy-of-a-webhook-request/
+//  - request timeout is 12 s; timeouts are retried up to 5 times; 409 up to 3 times; 429 and 503
+//    only when they carry a retry-after header; a webhook can also be invoked twice for one event
+//    https://developer.zendesk.com/documentation/event-connectors/webhooks/creating-and-monitoring-webhooks/
+// So the upstream timeout stays under 12 s, the relay never retries, and a send is deduplicated on
+// the invocation id so a Zendesk retry never sends (or charges) twice.
+
+const http = require('node:http');
+const crypto = require('node:crypto');
+const { validatePhoneInput, cleanMessage, buildUserAgent } = require('kwtsms');
+
+const ENDPOINTS = new Set(['balance', 'senderid', 'send']);
+const INVOCATION_HEADER = 'x-zendesk-webhook-invocation-id';
+const AUTH_FAILED_CODE = 'ERR003';
+
+function envInt(name, dflt) {
+  const n = Number.parseInt(process.env[name] || '', 10);
+  return Number.isFinite(n) && n > 0 ? n : dflt;
+}
+
+function defaultConfig() {
+  return {
+    port: envInt('PORT', 8080),
+    apiBase: (process.env.API_BASE || 'https://www.kwtsms.com/API').replace(/\/+$/, ''),
+    trustProxy: !!process.env.TRUST_PROXY,
+    maxBody: 16 * 1024,
+    maxMessage: envInt('MAX_MESSAGE_CHARS', 1000),
+    upstreamTimeoutMs: 8000,
+    failPerUser: envInt('FAIL_PER_USER_MIN', 5),
+    failPerIp: envInt('FAIL_PER_IP_MIN', 10),
+    failGlobal: envInt('FAIL_GLOBAL_MIN', 20),
+    sendPerMin: envInt('SEND_PER_MIN', 30),
+    sendPerDay: envInt('SEND_PER_DAY', 2000),
+    dedupeTtlMs: 10 * 60 * 1000,
+    dedupeMax: 10000,
+    log: (line) => console.log(line),
+  };
+}
+
+const sha = (...parts) => crypto.createHash('sha256').update(parts.join('\0')).digest('hex');
+
+// Fixed-window counters, in memory, swept so the maps cannot grow without bound.
+class Counters {
+  constructor(windowMs) { this.windowMs = windowMs; this.map = new Map(); }
+  get(key, now = Date.now()) {
+    const e = this.map.get(key);
+    return e && now - e.start < this.windowMs ? e.n : 0;
+  }
+  add(key, now = Date.now()) {
+    const e = this.map.get(key);
+    if (e && now - e.start < this.windowMs) e.n += 1;
+    else this.map.set(key, { start: now, n: 1 });
+  }
+  sweep(now = Date.now()) {
+    for (const [k, e] of this.map) if (now - e.start >= this.windowMs) this.map.delete(k);
+  }
+}
+
+function parseBasic(header) {
+  const m = /^Basic ([A-Za-z0-9+/=]+)$/i.exec(header || '');
+  if (!m) return null;
+  const raw = Buffer.from(m[1], 'base64').toString('utf8');
+  const i = raw.indexOf(':');
+  if (i < 1 || i === raw.length - 1) return null;
+  const username = raw.slice(0, i);
+  const password = raw.slice(i + 1);
+  if (username.length > 128 || password.length > 256) return null;
+  return { username, password };
+}
+
+const ERRORS = {
+  method: [405, 'RELAY_METHOD', 'Method not allowed.'],
+  notfound: [404, 'RELAY_NOT_FOUND', 'Not found.'],
+  auth: [401, 'RELAY_AUTH', 'Basic authentication is required.'],
+  toolarge: [413, 'RELAY_TOO_LARGE', 'Request is too large.'],
+  badjson: [400, 'RELAY_BAD_REQUEST', 'Request body must be a JSON object.'],
+  onenumber: [400, 'RELAY_ONE_NUMBER', 'Send to exactly one number per request.'],
+  badmessage: [400, 'RELAY_BAD_MESSAGE', 'Message is missing or too long.'],
+  throttled: [429, 'RELAY_THROTTLED', 'Too many failed logins. Try again later.'],
+  capped: [429, 'RELAY_SEND_LIMIT', 'Send limit reached. Try again later.'],
+  timeout: [504, 'RELAY_TIMEOUT', 'The kwtSMS API did not answer in time.'],
+  upstream: [502, 'RELAY_UPSTREAM', 'The kwtSMS API could not be reached.'],
+};
+
+function createRelay(overrides = {}) {
+  const cfg = { ...defaultConfig(), ...overrides };
+  const failUser = new Counters(60000);
+  const failIp = new Counters(60000);
+  const failGlobal = new Counters(60000);
+  const sendMin = new Counters(60000);
+  const sendDay = new Counters(24 * 3600 * 1000);
+  const dedupe = new Map(); // key -> { at, promise }
+  const userAgent = buildUserAgent('kwtsms-zendesk-relay/0.1.0');
+
+  const sweeper = setInterval(() => {
+    const now = Date.now();
+    for (const c of [failUser, failIp, failGlobal, sendMin, sendDay]) c.sweep(now);
+    for (const [k, v] of dedupe) if (now - v.at >= cfg.dedupeTtlMs) dedupe.delete(k);
+  }, 15000);
+  sweeper.unref();
+
+  function sourceIp(req) {
+    if (cfg.trustProxy) {
+      // The proxy appends the address it saw; the last entry is the one we can trust.
+      const parts = String(req.headers['x-forwarded-for'] || '').split(',');
+      const last = parts[parts.length - 1].trim();
+      if (last) return last;
+    }
+    return req.socket.remoteAddress || '-';
+  }
+
+  function reply(res, status, obj, extra = {}) {
+    const body = typeof obj === 'string' ? obj : JSON.stringify(obj);
+    res.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(body),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...extra,
+    });
+    res.end(body);
+  }
+  const fail = (res, key, extra) => {
+    const [status, code, description] = ERRORS[key];
+    reply(res, status, { result: 'ERROR', code, description }, extra);
+  };
+  const failBody = (key) => {
+    const [status, code, description] = ERRORS[key];
+    return { status, body: JSON.stringify({ result: 'ERROR', code, description }) };
+  };
+
+  // Read at most maxBody bytes. Resolves null when the limit is passed (nothing more is read).
+  function readBody(req) {
+    return new Promise((resolve) => {
+      const declared = Number(req.headers['content-length']);
+      if (Number.isFinite(declared) && declared > cfg.maxBody) { resolve(null); return; }
+      const chunks = [];
+      let size = 0;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > cfg.maxBody) { chunks.length = 0; resolve(null); req.pause(); return; }
+        chunks.push(c);
+      });
+      req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      req.on('error', () => resolve(null));
+    });
+  }
+
+  // One call to the real API. Never retried. Returns { status, body } (body is a JSON string).
+  async function callApi(endpoint, payload) {
+    let r;
+    let text;
+    try {
+      r = await fetch(`${cfg.apiBase}/${endpoint}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': userAgent },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(cfg.upstreamTimeoutMs),
+        redirect: 'error',
+      });
+      text = await r.text();
+    } catch (e) {
+      return failBody(e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'upstream');
+    }
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return failBody('upstream'); }
+    if (!data || typeof data !== 'object') return failBody('upstream');
+    // The API answers errors with a JSON body; 422 keeps Zendesk's webhook log honest. Body is unchanged.
+    return { status: data.result === 'OK' ? 200 : 422, body: JSON.stringify(data), code: data.code };
+  }
+
+  async function handle(req, res, ctx) {
+    const url = (req.url || '').split('?')[0];
+    if (req.method === 'GET' && url === '/health') {
+      ctx.path = '/health';
+      reply(res, 200, { status: 'ok' });
+      return;
+    }
+    const m = /^\/API\/(balance|senderid|send)\/$/.exec(url);
+    if (!m) {
+      ctx.path = '-';
+      if (/^\/API\//.test(url)) { fail(res, 'notfound'); return; }
+      fail(res, req.method === 'POST' ? 'notfound' : 'method', req.method === 'POST' ? {} : { Allow: 'POST' });
+      return;
+    }
+    const endpoint = m[1];
+    ctx.path = `/API/${endpoint}/`;
+    if (req.method !== 'POST') { fail(res, 'method', { Allow: 'POST' }); return; }
+
+    const login = parseBasic(req.headers.authorization);
+    if (!login) { fail(res, 'auth', { 'WWW-Authenticate': 'Basic realm="kwtSMS"' }); return; }
+
+    // Failed-login guards run before the API is called, so the relay address is never banned for everyone.
+    const ip = sourceIp(req);
+    const uKey = sha('u', login.username);
+    if (failUser.get(uKey) >= cfg.failPerUser || failIp.get(ip) >= cfg.failPerIp || failGlobal.get('g') >= cfg.failGlobal) {
+      fail(res, 'throttled');
+      return;
+    }
+
+    const raw = await readBody(req);
+    if (raw === null) { res.shouldKeepAlive = false; fail(res, 'toolarge', { Connection: 'close' }); return; }
+
+    let payload = { username: login.username, password: login.password };
+    let dedupeKey = null;
+    if (endpoint === 'send') {
+      let input;
+      try { input = JSON.parse(raw); } catch (e) { input = null; }
+      if (!input || typeof input !== 'object' || Array.isArray(input)) { fail(res, 'badjson'); return; }
+
+      const mobile = input.mobile;
+      if (typeof mobile !== 'string' || /[,;\n]/.test(mobile)) { fail(res, 'onenumber'); return; }
+      const [ok, err, norm] = validatePhoneInput(mobile);
+      if (!ok) { reply(res, 400, { result: 'ERROR', code: 'ERR025', description: String(err).replace(mobile, 'the number') }); return; }
+      if (typeof input.message !== 'string' || input.message.length > cfg.maxMessage * 2) { fail(res, 'badmessage'); return; }
+      const message = cleanMessage(input.message);
+      if (!message || message.length > cfg.maxMessage) { fail(res, 'badmessage'); return; }
+
+      const test = input.test === '1' || input.test === 1 || input.test === true ? '1' : '0';
+      payload = { ...payload, sender: typeof input.sender === 'string' ? input.sender.slice(0, 32) : '', mobile: norm, message, test };
+
+      const inv = req.headers[INVOCATION_HEADER];
+      if (typeof inv === 'string' && inv && inv.length <= 128) {
+        dedupeKey = sha('d', login.username, login.password, inv);
+        const seen = dedupe.get(dedupeKey);
+        if (seen && Date.now() - seen.at < cfg.dedupeTtlMs) {
+          const first = await seen.promise;
+          reply(res, first.status, first.body, { 'X-Relay-Replay': '1' });
+          return;
+        }
+      }
+
+      if (sendMin.get(uKey) >= cfg.sendPerMin || sendDay.get(uKey) >= cfg.sendPerDay) { fail(res, 'capped'); return; }
+      sendMin.add(uKey); sendDay.add(uKey);
+    }
+
+    const work = callApi(endpoint, payload);
+    if (dedupeKey) {
+      if (dedupe.size >= cfg.dedupeMax) dedupe.delete(dedupe.keys().next().value);
+      dedupe.set(dedupeKey, { at: Date.now(), promise: work });
+    }
+    const out = await work;
+    if (out.code === AUTH_FAILED_CODE) { failUser.add(uKey); failIp.add(ip); failGlobal.add('g'); }
+    reply(res, out.status, out.body);
+  }
+
+  const server = http.createServer((req, res) => {
+    const start = Date.now();
+    const ctx = { path: '-' };
+    // One line per request: method, path, status, ms. Nothing else is ever logged.
+    res.on('finish', () => cfg.log(`${String(req.method).slice(0, 8)} ${ctx.path} ${res.statusCode} ${Date.now() - start}ms`));
+    handle(req, res, ctx).catch(() => {
+      if (!res.headersSent) fail(res, 'upstream'); else res.end();
+    });
+  });
+  server.requestTimeout = 10000;
+  server.headersTimeout = 10000;
+  server.keepAliveTimeout = 5000;
+  server.on('close', () => clearInterval(sweeper));
+  server.on('clientError', (e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); });
+  return { server, cfg };
+}
+
+// Never print an error object: it can hold a request, headers or a login.
+function installProcessHandlers() {
+  process.on('uncaughtException', (e) => { console.error(`fatal ${e && e.name ? e.name : 'Error'}`); process.exit(1); });
+  process.on('unhandledRejection', (e) => { console.error(`unhandled ${e && e.name ? e.name : 'rejection'}`); });
+}
+
+if (require.main === module) {
+  installProcessHandlers();
+  const { server, cfg } = createRelay();
+  server.listen(cfg.port, () => console.log(`kwtsms relay listening on ${cfg.port}`));
+}
+
+module.exports = { createRelay, parseBasic };

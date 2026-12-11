@@ -1,0 +1,16 @@
+{
+  "name": "kwtsms-zendesk-relay",
+  "version": "0.1.0",
+  "description": "Stateless relay that turns HTTP Basic auth into the kwtSMS API body login",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "kwtsms": "^0.6.0"
+  }
+}
