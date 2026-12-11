@@ -1,9 +1,17 @@
 # Changelog
 
+## [0.7.0]
+
+### Changed
+- Your kwtSMS API login now reaches kwtSMS through a small kwtSMS relay. Zendesk can only send a login in a header, and the relay turns it into what the kwtSMS API expects. It passes the login on in memory and stores nothing.
+- Triggers are created inactive and you turn each one on. Test mode stays on by default.
+- If your Sender IDs cannot be loaded, Setup now says so instead of showing an empty list.
+- Setup shows where your login goes and where to see failed sends (the Zendesk webhook activity log).
+
 ## [Unreleased]
 
 ### Changed
-- Light and dark: the app follows the Zendesk agent workspace colour scheme (Garden theme plus our own colours), 2026-12-06 10:14 +03, #2225.
+- Light and dark: the app follows the Zendesk agent workspace colour scheme (Garden theme plus our own colours).
 
 ## [0.6.0] - 2026-11-19
 
