@@ -29,7 +29,7 @@ function startFake() {
 async function setup(over = {}) {
   const fake = await startFake();
   const logs = [];
-  const relay = createRelay({ apiBase: fake.base, log: (l) => logs.push(l), ...over });
+  const relay = createRelay({ apiBase: fake.base, log: (l) => logs.push(l), allowlist: false, ...over });
   await new Promise((r) => relay.server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${relay.server.address().port}`;
   const close = () => { relay.server.close(); relay.server.closeAllConnections(); fake.server.close(); fake.server.closeAllConnections(); };
@@ -143,13 +143,53 @@ test('failed-login throttle per source IP', async () => {
   s.close();
 });
 
-test('failed-login global budget', async () => {
+test('global failed-login rate logs an alert and locks nobody out', async () => {
   const s = await setup({ failPerUser: 100, failPerIp: 100, failGlobal: 4, trustProxy: true });
   for (let i = 0; i < 4; i++) await post(s, 'balance', { user: 'u' + i, pass: 'bad', headers: { 'X-Forwarded-For': '10.0.0.' + i } });
-  const n = s.fake.calls.length;
+  assert.ok(s.logs.some((l) => /^ALERT failed logins/.test(l)));
   const r = await post(s, 'balance', { user: 'other', headers: { 'X-Forwarded-For': '10.9.9.9' } });
-  assert.strictEqual(r.status, 429);
-  assert.strictEqual(s.fake.calls.length, n);
+  assert.strictEqual(r.status, 200);
+  s.close();
+});
+
+test('failed logins per user per day', async () => {
+  const s = await setup({ failPerUser: 100, failPerUserDay: 3, failPerIp: 100 });
+  for (let i = 0; i < 3; i++) await post(s, 'balance', { user: 'carol', pass: 'bad' + i });
+  assert.strictEqual((await post(s, 'balance', { user: 'carol' })).status, 429);
+  s.close();
+});
+
+test('only allowed addresses may call the relay', async () => {
+  const s = await setup({ allowlist: true, loadZendeskCidrs: async () => ['216.198.0.0/18'], extraCidrs: [] });
+  await new Promise((r) => setTimeout(r, 20));
+  const r = await post(s, 'balance');
+  assert.strictEqual(r.status, 403);
+  assert.strictEqual(r.json.code, 'RELAY_FORBIDDEN');
+  assert.strictEqual(s.fake.calls.length, 0);
+  s.close();
+  const t = await setup({ allowlist: true, loadZendeskCidrs: async () => ['216.198.0.0/18'], extraCidrs: ['127.0.0.1/32'] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual((await post(t, 'balance')).status, 200);
+  t.close();
+  const u = await setup({ allowlist: true, loadZendeskCidrs: async () => { throw new Error('down'); }, extraCidrs: [] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual((await post(u, 'balance')).status, 403); // no list yet = closed
+  u.close();
+});
+
+test('ipAllowed matches IPv4 CIDRs and mapped IPv6', () => {
+  const { ipAllowed } = require('../server');
+  assert.ok(ipAllowed('216.198.10.5', ['216.198.0.0/18']));
+  assert.ok(!ipAllowed('216.198.64.1', ['216.198.0.0/18']));
+  assert.ok(ipAllowed('::ffff:216.198.1.1', ['216.198.0.0/18']));
+  assert.ok(!ipAllowed('2001:db8::1', ['216.198.0.0/18']));
+  assert.ok(!ipAllowed('999.1.1.1', ['0.0.0.0/0']));
+});
+
+test('a wrong password never uses up the send cap of that username', async () => {
+  const s = await setup({ sendPerMin: 2, failPerUser: 100, failPerUserDay: 100 });
+  for (let i = 0; i < 5; i++) assert.strictEqual((await post(s, 'send', { pass: 'bad', body: sendBody() })).status, 422);
+  assert.strictEqual((await post(s, 'send', { body: sendBody() })).status, 200);
   s.close();
 });
 

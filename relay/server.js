@@ -37,8 +37,15 @@ function defaultConfig() {
     maxMessage: envInt('MAX_MESSAGE_CHARS', 1000),
     upstreamTimeoutMs: 8000,
     failPerUser: envInt('FAIL_PER_USER_MIN', 5),
+    failPerUserDay: envInt('FAIL_PER_USER_DAY', 20),
     failPerIp: envInt('FAIL_PER_IP_MIN', 10),
-    failGlobal: envInt('FAIL_GLOBAL_MIN', 20),
+    // Above this many failed logins per minute (all users) the relay logs an alert line; it does not lock anyone out.
+    failGlobal: envInt('FAIL_GLOBAL_MIN', 60),
+    // Only Zendesk may call the relay: its published egress ranges, refreshed every 6 h, plus ALLOW_EXTRA_CIDRS.
+    allowlist: process.env.ALLOW_ZENDESK_IPS !== '0',
+    zendeskIpsUrl: process.env.ZENDESK_IPS_URL || 'https://support.zendesk.com/ips',
+    extraCidrs: String(process.env.ALLOW_EXTRA_CIDRS || '').split(',').map((s) => s.trim()).filter(Boolean),
+    loadZendeskCidrs: null,
     sendPerMin: envInt('SEND_PER_MIN', 30),
     sendPerDay: envInt('SEND_PER_DAY', 2000),
     dedupeTtlMs: 10 * 60 * 1000,
@@ -48,6 +55,40 @@ function defaultConfig() {
 }
 
 const sha = (...parts) => crypto.createHash('sha256').update(parts.join('\0')).digest('hex');
+
+// IPv4 CIDR match ("a.b.c.d/n"); an IPv4-mapped IPv6 address (::ffff:a.b.c.d) is read as IPv4.
+// Any other IPv6 address matches only an identical entry.
+function ipv4ToInt(ip) {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (!m) return null;
+  const p = m.slice(1).map(Number);
+  if (p.some((x) => x > 255)) return null;
+  return ((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3];
+}
+function ipAllowed(ip, cidrs) {
+  const addr = String(ip || '').replace(/^::ffff:/i, '');
+  const n = ipv4ToInt(addr);
+  for (const c of cidrs) {
+    const [base, bitsRaw] = String(c).split('/');
+    if (n === null) { if (base.toLowerCase() === addr.toLowerCase()) return true; continue; }
+    const b = ipv4ToInt(base);
+    const bits = bitsRaw === undefined ? 32 : Number(bitsRaw);
+    if (b === null || !(bits >= 0 && bits <= 32)) continue;
+    const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+    if (((n & mask) >>> 0) === ((b & mask) >>> 0)) return true;
+  }
+  return false;
+}
+
+// Zendesk publishes its address ranges as JSON: { ips: { egress: { all: [...] } } }.
+async function fetchZendeskCidrs(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+  const j = await r.json();
+  const all = j && j.ips && j.ips.egress && Array.isArray(j.ips.egress.all) ? j.ips.egress.all : [];
+  const ok = all.filter((c) => typeof c === 'string' && /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(c));
+  if (!ok.length) throw new Error('no egress ranges');
+  return ok;
+}
 
 // Fixed-window counters, in memory, swept so the maps cannot grow without bound.
 class Counters {
@@ -87,6 +128,7 @@ const ERRORS = {
   onenumber: [400, 'RELAY_ONE_NUMBER', 'Send to exactly one number per request.'],
   badmessage: [400, 'RELAY_BAD_MESSAGE', 'Message is missing or too long.'],
   throttled: [429, 'RELAY_THROTTLED', 'Too many failed logins. Try again later.'],
+  forbidden: [403, 'RELAY_FORBIDDEN', 'Not allowed from this address.'],
   capped: [429, 'RELAY_SEND_LIMIT', 'Send limit reached. Try again later.'],
   timeout: [504, 'RELAY_TIMEOUT', 'The kwtSMS API did not answer in time.'],
   upstream: [502, 'RELAY_UPSTREAM', 'The kwtSMS API could not be reached.'],
@@ -96,9 +138,22 @@ function createRelay(overrides = {}) {
   const cfg = { ...defaultConfig(), ...overrides };
   const failUser = new Counters(60000);
   const failIp = new Counters(60000);
+  const failUserDay = new Counters(24 * 3600 * 1000);
   const failGlobal = new Counters(60000);
   const sendMin = new Counters(60000);
   const sendDay = new Counters(24 * 3600 * 1000);
+  let zendeskCidrs = [];
+  let lastAlert = 0;
+  const loadCidrs = cfg.loadZendeskCidrs || (() => fetchZendeskCidrs(cfg.zendeskIpsUrl));
+  async function refreshCidrs() {
+    try { zendeskCidrs = await loadCidrs(); } catch (e) { cfg.log('allowlist refresh failed, keeping the last list'); }
+  }
+  let cidrTimer = null;
+  if (cfg.allowlist) {
+    refreshCidrs();
+    cidrTimer = setInterval(refreshCidrs, 6 * 3600 * 1000);
+    cidrTimer.unref();
+  }
   const dedupe = new Map(); // key -> { at, promise }
   // Logins (hashed) the API accepted in the last 24 h. They skip the failed-login guards, so a flood of bad
   // logins from others never locks out a customer whose login works.
@@ -108,7 +163,7 @@ function createRelay(overrides = {}) {
 
   const sweeper = setInterval(() => {
     const now = Date.now();
-    for (const c of [failUser, failIp, failGlobal, sendMin, sendDay]) c.sweep(now);
+    for (const c of [failUser, failUserDay, failIp, failGlobal, sendMin, sendDay]) c.sweep(now);
     for (const [k, v] of dedupe) if (now - v.at >= cfg.dedupeTtlMs) dedupe.delete(k);
     for (const [k, t] of good) if (now - t >= GOOD_TTL_MS) good.delete(k);
   }, 15000);
@@ -202,15 +257,19 @@ function createRelay(overrides = {}) {
     ctx.path = `/API/${endpoint}/`;
     if (req.method !== 'POST') { fail(res, 'method', { Allow: 'POST' }); return; }
 
+    // Only Zendesk (and the extra ranges the host adds) may use the relay.
+    const ip = sourceIp(req);
+    if (cfg.allowlist && !ipAllowed(ip, zendeskCidrs.concat(cfg.extraCidrs))) { fail(res, 'forbidden'); return; }
+
     const login = parseBasic(req.headers.authorization);
     if (!login) { fail(res, 'auth', { 'WWW-Authenticate': 'Basic realm="kwtSMS"' }); return; }
 
     // Failed-login guards run before the API is called, so the relay address is never banned for everyone.
-    const ip = sourceIp(req);
+    // A login that worked in the last 24 h skips them: guessing at someone's username never locks that customer out.
     const uKey = sha('u', login.username);
     const gKey = sha('g', login.username, login.password);
     const known = good.has(gKey) && Date.now() - good.get(gKey) < GOOD_TTL_MS;
-    if (!known && (failUser.get(uKey) >= cfg.failPerUser || failIp.get(ip) >= cfg.failPerIp || failGlobal.get('g') >= cfg.failGlobal)) {
+    if (!known && (failUser.get(uKey) >= cfg.failPerUser || failUserDay.get(uKey) >= cfg.failPerUserDay || failIp.get(ip) >= cfg.failPerIp)) {
       fail(res, 'throttled');
       return;
     }
@@ -247,8 +306,9 @@ function createRelay(overrides = {}) {
         }
       }
 
-      if (sendMin.get(uKey) >= cfg.sendPerMin || sendDay.get(uKey) >= cfg.sendPerDay) { fail(res, 'capped'); return; }
-      sendMin.add(uKey); sendDay.add(uKey);
+      // Send caps belong to the verified login (username + password) and count only sends the API accepted,
+      // so a wrong password can never use up a customer's cap.
+      if (sendMin.get(gKey) >= cfg.sendPerMin || sendDay.get(gKey) >= cfg.sendPerDay) { fail(res, 'capped'); return; }
     }
 
     const work = callApi(endpoint, payload);
@@ -258,10 +318,16 @@ function createRelay(overrides = {}) {
     }
     const out = await work;
     if (out.code === AUTH_FAILED_CODE) {
-      failUser.add(uKey); failIp.add(ip); failGlobal.add('g'); good.delete(gKey);
+      failUser.add(uKey); failUserDay.add(uKey); failIp.add(ip); failGlobal.add('g'); good.delete(gKey);
+      const now = Date.now();
+      if (failGlobal.get('g') >= cfg.failGlobal && now - lastAlert > 60000) {
+        lastAlert = now;
+        cfg.log(`ALERT failed logins over ${cfg.failGlobal} in one minute`);
+      }
     } else if (out.status === 200) {
       if (!good.has(gKey) && good.size >= cfg.dedupeMax) good.delete(good.keys().next().value);
       good.set(gKey, Date.now());
+      if (endpoint === 'send') { sendMin.add(gKey); sendDay.add(gKey); }
     }
     reply(res, out.status, out.body);
   }
@@ -278,7 +344,7 @@ function createRelay(overrides = {}) {
   server.requestTimeout = 10000;
   server.headersTimeout = 10000;
   server.keepAliveTimeout = 5000;
-  server.on('close', () => clearInterval(sweeper));
+  server.on('close', () => { clearInterval(sweeper); if (cidrTimer) clearInterval(cidrTimer); });
   server.on('clientError', (e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); });
   return { server, cfg };
 }
@@ -295,4 +361,4 @@ if (require.main === module) {
   server.listen(cfg.port, () => console.log(`kwtsms relay listening on ${cfg.port}`));
 }
 
-module.exports = { createRelay, parseBasic };
+module.exports = { createRelay, parseBasic, ipAllowed };

@@ -41,5 +41,9 @@ Node 18 or newer. Put it behind an HTTPS proxy.
 | `API_BASE` | `https://www.kwtsms.com/API` | kwtSMS API base |
 | `TRUST_PROXY` | unset | when set, the source IP is the last `X-Forwarded-For` entry (the one your proxy added) |
 | `MAX_MESSAGE_CHARS` | 1000 | message length cap |
-| `FAIL_PER_USER_MIN`, `FAIL_PER_IP_MIN`, `FAIL_GLOBAL_MIN` | 5, 10, 20 | failed logins per minute |
-| `SEND_PER_MIN`, `SEND_PER_DAY` | 30, 2000 | sends per username |
+| `FAIL_PER_USER_MIN`, `FAIL_PER_USER_DAY`, `FAIL_PER_IP_MIN` | 5, 20, 10 | failed logins before that username or address is refused (a login that worked in the last 24 h is never refused) |
+| `FAIL_GLOBAL_MIN` | 60 | failed logins per minute over all users that write an `ALERT` log line (no lockout) |
+| `ALLOW_ZENDESK_IPS` | on | only Zendesk's published egress ranges may call the relay; set `0` to turn off (tests only) |
+| `ZENDESK_IPS_URL` | `https://support.zendesk.com/ips` | where the ranges are read, every 6 hours; the last good list is kept |
+| `ALLOW_EXTRA_CIDRS` | unset | extra IPv4 ranges allowed, comma separated (for example a test machine) |
+| `SEND_PER_MIN`, `SEND_PER_DAY` | 30, 2000 | accepted sends per login |
