@@ -5,7 +5,7 @@
     "email": "support@kwtsms.com",
     "url": "https://www.kwtsms.com"
   },
-  "version": "0.6.0",
+  "version": "0.7.0",
   "frameworkVersion": "2.0",
   "defaultLocale": "en",
   "private": false,
@@ -39,6 +39,6 @@
     }
   ],
   "domainWhitelist": [
-    "www.kwtsms.com"
+    "zd.kwtsms.com"
   ]
 }

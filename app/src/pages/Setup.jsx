@@ -1,4 +1,4 @@
-// 2026-11-19 18:50 +03: admin-only setup: create/activate/remove the kwtSMS webhook and triggers, zendesk-go
+// Admin-only setup: create, activate and remove the kwtSMS webhook and triggers.
 import React, { useEffect, useState } from 'react';
 import { Button } from '@zendeskgarden/react-buttons';
 import { useApi, isForbidden } from '../hooks/useApi';
@@ -16,7 +16,11 @@ export default function Setup({ t, ks }) {
   const [note, setNote] = useState(null);
   const [wanted, setWanted] = useState(() => Object.keys(EVENTS).filter((k) => EVENTS[k].defaultActive));
 
-  useEffect(() => { kwt('senderid').then((r) => setSenders(r.senderid || [])).catch(() => {}); }, [kwt]);
+  const [senderErr, setSenderErr] = useState('');
+
+  useEffect(() => {
+    kwt('senderid').then((r) => setSenders(r.senderid || [])).catch(() => setSenderErr(t('sender_load_error')));
+  }, [kwt, t]);
 
   if (ks.loading) return <p>{t('loading')}</p>;
   if (ks.isAdmin === false) return <Banner kind="warn">{t('admin_only')}</Banner>;
@@ -70,9 +74,12 @@ export default function Setup({ t, ks }) {
       {cfg.test && <Banner kind="warn">{t('test_mode_banner')}</Banner>}
       {note && <Banner kind={note.kind}>{note.text}</Banner>}
       {ks.error && <Banner kind="error">{t('error', { e: ks.error })}</Banner>}
+      {senderErr && <Banner kind="error">{senderErr}</Banner>}
       <Card title={t('will_create')}>
         <p style={{ margin: 0 }}>{t('create_list')}</p>
-        <p style={{ marginBottom: 0 }}>{t('password_note')}</p>
+        <p style={{ margin: '0 0 6px' }}>{t('password_note')}</p>
+        <p style={{ margin: '0 0 6px' }}>{t('login_note')}</p>
+        <p style={{ marginBottom: 0 }}>{t('webhook_log_note')}</p>
       </Card>
       <Card title={t('settings_title')}>
         {!exists && (

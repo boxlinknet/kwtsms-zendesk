@@ -1,6 +1,6 @@
-// 2026-11-19 18:33 +03: pure builders for the Zendesk webhook and trigger payloads, zendesk-go
+// Pure builders for the Zendesk webhook and trigger payloads.
 const {
-  HEADER_USERNAME, HEADER_PASSWORD, AUTH_IN_BODY, API_BASE, WEBHOOK_NAME, NO_SMS_TAG, EVENTS,
+  RELAY_BASE, WEBHOOK_NAME, NO_SMS_TAG, EVENTS,
 } = require('./constants');
 
 const ARABIC_COND = "{% if ticket.requester.language contains 'Arabic' %}";
@@ -10,22 +10,14 @@ function jsonInner(s) {
   return JSON.stringify(String(s)).slice(1, -1);
 }
 
-// Headers for a kwtSMS call through the ZAF proxy (secure settings placeholders).
-function kwtHeaders() {
+// Request options that carry the login as Basic auth. Zendesk fills the secure-setting placeholders
+// on its own servers, so the browser never sees the login.
+function kwtAuth() {
   return {
-    [HEADER_USERNAME]: '{{setting.kwtsms_username}}',
-    [HEADER_PASSWORD]: '{{setting.kwtsms_password}}',
+    secure: true,
+    basic_auth: { username: '{{setting.kwtsms_username}}', password: '{{setting.kwtsms_password}}' },
+    headers: { Authorization: 'Basic {{basic_auth.token}}' },
   };
-}
-
-// JSON body for a ZAF-proxy kwtSMS call; login in body only behind AUTH_IN_BODY.
-function kwtBody(fields, authInBody = AUTH_IN_BODY) {
-  const body = { ...fields };
-  if (authInBody) {
-    body.username = '{{setting.kwtsms_username}}';
-    body.password = '{{setting.kwtsms_password}}';
-  }
-  return body;
 }
 
 // Zendesk POST /api/v2/webhooks payload. Password is typed by the admin, never stored by the app.
@@ -34,7 +26,7 @@ function buildWebhook(username, password) {
     webhook: {
       name: WEBHOOK_NAME,
       status: 'active',
-      endpoint: `${API_BASE}/send/`,
+      endpoint: `${RELAY_BASE}/send/`,
       http_method: 'POST',
       request_format: 'json',
       authentication: {
@@ -100,5 +92,5 @@ function parseTriggerConfig(trigger) {
 }
 
 module.exports = {
-  jsonInner, kwtHeaders, kwtBody, buildWebhook, buildTriggerBody, buildTrigger, parseTriggerConfig,
+  jsonInner, kwtAuth, buildWebhook, buildTriggerBody, buildTrigger, parseTriggerConfig,
 };

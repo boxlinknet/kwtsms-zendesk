@@ -1,22 +1,28 @@
-// 2026-11-19 18:34 +03: rewritten for no-server: kwtSMS via ZAF proxy, Zendesk via /api/v2 as the logged-in user, zendesk-go
+// kwtSMS calls go through the relay with the login as Basic auth; Zendesk calls use /api/v2 as the logged-in user.
 import { useCallback, useMemo } from 'react';
 import { useZafClient } from './useZafClient';
-import { API_BASE, HEADER_USERNAME, HEADER_PASSWORD } from '../lib/constants';
-import { kwtHeaders, kwtBody } from '../lib/builders';
+import { RELAY_BASE } from '../lib/constants';
+import { kwtAuth } from '../lib/builders';
 
 export function useApi() {
   const client = useZafClient();
 
-  // kwtSMS call. endpoint e.g. 'balance', 'senderid', 'send'. Secure settings fill the placeholders.
+  // kwtSMS call. endpoint e.g. 'balance', 'senderid', 'send'. Zendesk fills the secure-setting placeholders.
   const kwt = useCallback(async (endpoint, fields = {}) => {
-    const res = await client.request({
-      url: `${API_BASE}/${endpoint}/`,
-      type: 'POST',
-      contentType: 'application/json',
-      secure: true,
-      headers: kwtHeaders(),
-      data: JSON.stringify(kwtBody(fields)),
-    });
+    let res;
+    try {
+      res = await client.request({
+        url: `${RELAY_BASE}/${endpoint}/`,
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(fields),
+        ...kwtAuth(),
+      });
+    } catch (err) {
+      // The relay answers an API error with HTTP 422 and the API body; unwrap it.
+      res = err && err.responseJSON && err.responseJSON.result ? err.responseJSON : null;
+      if (!res) throw err;
+    }
     // The gateway answers 200 with result ERROR and a code; surface it as an exception.
     if (res && res.result === 'ERROR') {
       const e = new Error(`${res.code || 'ERR'}: ${res.description || 'kwtSMS error'}`);
@@ -33,7 +39,7 @@ export function useApi() {
     return client.request(opts);
   }, [client]);
 
-  return useMemo(() => ({ client, kwt, zd, HEADER_USERNAME, HEADER_PASSWORD }), [client, kwt, zd]);
+  return useMemo(() => ({ client, kwt, zd }), [client, kwt, zd]);
 }
 
 // True when a ZAF request error is an HTTP 403 (not an admin).

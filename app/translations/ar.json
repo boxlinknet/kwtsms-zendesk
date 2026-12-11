@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "بوابة الرسائل القصيرة kwtsms",
-    "short_description": "إرسال رسائل SMS لأحداث التذاكر ومن التذكرة عبر kwtSMS، بدون خادم",
+    "short_description": "إرسال رسائل SMS لأحداث التذاكر ومن التذكرة عبر kwtSMS، بدون خادم خاص بك",
     "long_description": "أرسل رسائل SMS إلى عملائك عند إنشاء التذكرة أو حلها، أو من الشريط الجانبي للتذكرة. ينشئ التطبيق webhook واحدا وبعض المشغلات (triggers) داخل حساب Zendesk الخاص بك. مدعوم من kwtSMS، بوابة الرسائل القصيرة في الكويت.",
     "installation_instructions": "أدخل اسم مستخدم وكلمة مرور API في kwtSMS (حساب kwtSMS ثم صفحة API). بعد ذلك افتح تطبيق kwtSMS من الشريط الجانبي، واختر اسم المرسل، وأنشئ المشغلات. وضع التجربة مفعّل حتى تقوم بإيقافه.",
     "parameters": {
@@ -48,7 +48,10 @@
     "admin_only": "الإعداد متاح لمديري Zendesk فقط. اطلب من المدير فتح هذه الشاشة.",
     "forbidden": "رفض Zendesk الطلب (403). صلاحيتك لا تسمح بإدارة webhooks والمشغلات.",
     "will_create": "ما الذي سيتم إنشاؤه في حساب Zendesk الخاص بك",
-    "create_list": "webhook واحد باسم \"kwtSMS: send\" يرسل إلى www.kwtsms.com. وثلاثة مشغلات (triggers) غير مفعلة: \"kwtSMS: ticket created\" و\"kwtSMS: ticket solved\" و\"kwtSMS: agent public reply\". كل مشغل يتجاوز التذاكر الموسومة no_sms ويرسل مرة واحدة لكل تذكرة (الوسمان kwtsms_sent_created و kwtsms_sent_solved). مشغل الرد متوقف افتراضيا.",
+    "create_list": "webhook واحد باسم \"kwtSMS: send\" يرسل إلى مرحّل kwtSMS. وثلاثة مشغلات (triggers) غير مفعلة: \"kwtSMS: ticket created\" و\"kwtSMS: ticket solved\" و\"kwtSMS: agent public reply\". كل مشغل يتجاوز التذاكر الموسومة no_sms ويرسل مرة واحدة لكل تذكرة (الوسمان kwtsms_sent_created و kwtsms_sent_solved). لا يعمل أي مشغل حتى تقوم بتفعيله أدناه.",
+    "login_note": "تُحفظ بيانات دخول واجهة kwtSMS مشفرة في Zendesk وتُرسل فقط إلى مرحّل kwtSMS، الذي يمررها إلى واجهة kwtSMS ولا يخزن شيئا.",
+    "webhook_log_note": "إذا لم تصل رسالة تلقائية، افتح سجل نشاط الـ webhook في Zendesk (مركز الإدارة، التطبيقات والتكاملات، Webhooks، kwtSMS: send، النشاط) لمعرفة السبب.",
+    "sender_load_error": "تعذر تحميل أسماء المرسل. تحقق من اسم المستخدم وكلمة المرور في إعدادات التطبيق ثم أعد التحميل.",
     "password_note": "تُرسل كلمة المرور من متصفحك مباشرة إلى Zendesk الذي يخزنها مشفرة. لا يخزنها هذا التطبيق. استخدم مستخدم واجهة kwtSMS منفصلا لـ Zendesk.",
     "api_username": "اسم مستخدم واجهة kwtSMS",
     "api_password": "كلمة مرور واجهة kwtSMS",

@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "kwtsms SMS Gateway",
-    "short_description": "Send SMS for ticket events and from a ticket via kwtSMS, no server needed",
+    "short_description": "Send SMS for ticket events and from a ticket via kwtSMS, no server of your own",
     "long_description": "Send SMS to your customers when a ticket is created or solved, or from the ticket sidebar. The app creates one webhook and a few triggers in your own Zendesk account. Powered by kwtSMS, the SMS gateway in Kuwait.",
     "installation_instructions": "Enter your kwtSMS API username and password (kwtSMS account > API). Then open the kwtSMS app in the left bar, choose your Sender ID and create the triggers. Test mode is on until you switch it off.",
     "parameters": {
@@ -48,7 +48,10 @@
     "admin_only": "Setup is for Zendesk administrators only. Ask an admin to open this screen.",
     "forbidden": "Zendesk refused the request (403). Your role cannot manage webhooks and triggers.",
     "will_create": "What this will create in your Zendesk account",
-    "create_list": "One webhook named \"kwtSMS: send\" that posts to www.kwtsms.com. Three triggers, all inactive: \"kwtSMS: ticket created\", \"kwtSMS: ticket solved\", \"kwtSMS: agent public reply\". Each trigger skips tickets tagged no_sms and sends once per ticket (tags kwtsms_sent_created and kwtsms_sent_solved). The reply trigger is off by default.",
+    "create_list": "One webhook named \"kwtSMS: send\" that posts to the kwtSMS relay. Three triggers, all inactive: \"kwtSMS: ticket created\", \"kwtSMS: ticket solved\", \"kwtSMS: agent public reply\". Each trigger skips tickets tagged no_sms and sends once per ticket (tags kwtsms_sent_created and kwtsms_sent_solved). Nothing is on until you turn it on below.",
+    "login_note": "Your kwtSMS API login is saved encrypted in Zendesk and sent only to the kwtSMS relay, which passes it to the kwtSMS API and stores nothing.",
+    "webhook_log_note": "If an automatic SMS does not arrive, open the webhook activity log in Zendesk (Admin Center, Apps and integrations, Webhooks, kwtSMS: send, Activity) to see why.",
+    "sender_load_error": "Could not load your Sender IDs. Check the API username and password in the app settings, then reload.",
     "password_note": "The password is sent by your browser straight to Zendesk, which stores it encrypted. This app never stores it. Use a separate kwtSMS API user for Zendesk.",
     "api_username": "kwtSMS API username",
     "api_password": "kwtSMS API password",
