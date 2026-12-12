@@ -5,7 +5,7 @@ import { useApi, isForbidden } from '../hooks/useApi';
 import { Banner, Card, Field, inputStyle } from '../components/ui';
 import { createAll, updateTriggers, setActive, removeAll, triggerByEvent } from '../lib/zendesk';
 import { buildWebhook } from '../lib/builders';
-import { EVENTS } from '../lib/constants';
+import { EVENTS, RELAY_SOURCE_IP } from '../lib/constants';
 
 export default function Setup({ t, ks }) {
   const { zd, kwt } = useApi();
@@ -79,6 +79,7 @@ export default function Setup({ t, ks }) {
         <p style={{ margin: 0 }}>{t('create_list')}</p>
         <p style={{ margin: '0 0 6px' }}>{t('password_note')}</p>
         <p style={{ margin: '0 0 6px' }}>{t('login_note')}</p>
+        <p style={{ margin: '0 0 6px' }}>{t('ip_lock_note', { ip: RELAY_SOURCE_IP })}</p>
         <p style={{ marginBottom: 0 }}>{t('webhook_log_note')}</p>
       </Card>
       <Card title={t('settings_title')}>

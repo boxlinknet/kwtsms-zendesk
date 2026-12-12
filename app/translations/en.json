@@ -49,6 +49,7 @@
     "forbidden": "Zendesk refused the request (403). Your role cannot manage webhooks and triggers.",
     "will_create": "What this will create in your Zendesk account",
     "create_list": "One webhook named \"kwtSMS: send\" that posts to the kwtSMS relay. Three triggers, all inactive: \"kwtSMS: ticket created\", \"kwtSMS: ticket solved\", \"kwtSMS: agent public reply\". Each trigger skips tickets tagged no_sms and sends once per ticket (tags kwtsms_sent_created and kwtsms_sent_solved). Nothing is on until you turn it on below.",
+    "ip_lock_note": "If IP Lockdown Settings is on in your kwtSMS account, add the relay address {ip} to the allowed list. The lock then lets in any call made through the relay with your login.",
     "login_note": "Your kwtSMS API login is saved encrypted in Zendesk and sent only to the kwtSMS relay, which passes it to the kwtSMS API and stores nothing.",
     "webhook_log_note": "If an automatic SMS does not arrive, open the webhook activity log in Zendesk (Admin Center, Apps and integrations, Webhooks, kwtSMS: send, Activity) to see why.",
     "sender_load_error": "Could not load your Sender IDs. Check the API username and password in the app settings, then reload.",
