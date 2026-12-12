@@ -43,6 +43,14 @@ function defaultConfig() {
     failPerIp: envInt('FAIL_PER_IP_MIN', 10),
     // Above this many failed logins per minute (all users) the relay logs an alert line; it does not lock anyone out.
     failGlobal: envInt('FAIL_GLOBAL_MIN', 60),
+    // Password spraying: this many different usernames failing from one source address within the window
+    // refuses new (not recently working) logins from that address for the block time.
+    sprayUsers: envInt('SPRAY_USERS', 4),
+    sprayWindowMs: 120 * 1000,
+    sprayBlockMs: envInt('SPRAY_BLOCK_HOURS', 24) * 3600 * 1000,
+    // Alert lines only (for the host's monitoring): failed logins per hour, different failed usernames per hour.
+    alertFailHour: envInt('ALERT_FAIL_HOUR', 30),
+    alertUsersHour: envInt('ALERT_USERS_HOUR', 10),
     // Only Zendesk may call the relay: its published egress ranges, refreshed every 6 h, plus ALLOW_EXTRA_CIDRS.
     allowlist: process.env.ALLOW_ZENDESK_IPS !== '0',
     zendeskIpsUrl: process.env.ZENDESK_IPS_URL || 'https://support.zendesk.com/ips',
@@ -144,8 +152,14 @@ function createRelay(overrides = {}) {
   const failGlobal = new Counters(60000);
   const sendMin = new Counters(60000);
   const sendDay = new Counters(24 * 3600 * 1000);
+  const failHour = new Counters(3600 * 1000);
+  const sprayRecent = new Map(); // source address -> Map(hashed username -> time of last failure)
+  const sprayBlocked = new Map(); // source address -> time the spray rule fired
+  const failedUsersHour = new Map(); // hashed username -> time of last failure
   let zendeskCidrs = [];
   let lastAlert = 0;
+  let lastHourAlert = 0;
+  let lastUsersAlert = 0;
   const loadCidrs = cfg.loadZendeskCidrs || (() => fetchZendeskCidrs(cfg.zendeskIpsUrl));
   async function refreshCidrs() {
     try { zendeskCidrs = await loadCidrs(); } catch (e) { cfg.log('allowlist refresh failed, keeping the last list'); }
@@ -165,9 +179,15 @@ function createRelay(overrides = {}) {
 
   const sweeper = setInterval(() => {
     const now = Date.now();
-    for (const c of [failUser, failUserDay, failIp, failGlobal, sendMin, sendDay]) c.sweep(now);
+    for (const c of [failUser, failUserDay, failIp, failGlobal, failHour, sendMin, sendDay]) c.sweep(now);
     for (const [k, v] of dedupe) if (now - v.at >= cfg.dedupeTtlMs) dedupe.delete(k);
     for (const [k, t] of good) if (now - t >= GOOD_TTL_MS) good.delete(k);
+    for (const [ip, m] of sprayRecent) {
+      for (const [u, t] of m) if (now - t >= cfg.sprayWindowMs) m.delete(u);
+      if (!m.size) sprayRecent.delete(ip);
+    }
+    for (const [ip, t] of sprayBlocked) if (now - t >= cfg.sprayBlockMs) sprayBlocked.delete(ip);
+    for (const [u, t] of failedUsersHour) if (now - t >= 3600 * 1000) failedUsersHour.delete(u);
   }, 15000);
   sweeper.unref();
 
@@ -271,7 +291,8 @@ function createRelay(overrides = {}) {
     const uKey = sha('u', login.username);
     const gKey = sha('g', login.username, login.password);
     const known = good.has(gKey) && Date.now() - good.get(gKey) < GOOD_TTL_MS;
-    if (!known && (failUser.get(uKey) >= cfg.failPerUser || failUserDay.get(uKey) >= cfg.failPerUserDay || failIp.get(ip) >= cfg.failPerIp)) {
+    const sprayed = sprayBlocked.has(ip) && Date.now() - sprayBlocked.get(ip) < cfg.sprayBlockMs;
+    if (!known && (sprayed || failUser.get(uKey) >= cfg.failPerUser || failUserDay.get(uKey) >= cfg.failPerUserDay || failIp.get(ip) >= cfg.failPerIp)) {
       fail(res, 'throttled');
       return;
     }
@@ -325,6 +346,31 @@ function createRelay(overrides = {}) {
       if (failGlobal.get('g') >= cfg.failGlobal && now - lastAlert > 60000) {
         lastAlert = now;
         cfg.log(`ALERT failed logins over ${cfg.failGlobal} in one minute`);
+      }
+      let m = sprayRecent.get(ip);
+      if (!m) {
+        if (sprayRecent.size >= cfg.dedupeMax) sprayRecent.delete(sprayRecent.keys().next().value);
+        m = new Map();
+        sprayRecent.set(ip, m);
+      }
+      m.set(uKey, now);
+      for (const [u, t] of m) if (now - t >= cfg.sprayWindowMs) m.delete(u);
+      if (m.size >= cfg.sprayUsers && !(sprayBlocked.has(ip) && now - sprayBlocked.get(ip) < cfg.sprayBlockMs)) {
+        sprayBlocked.set(ip, now);
+        cfg.log(`ALERT ${m.size} usernames failed from ${ip} within ${cfg.sprayWindowMs / 1000} s: new logins from it refused for ${cfg.sprayBlockMs / 3600000} h`);
+      }
+      failHour.add('g');
+      if (!failedUsersHour.has(uKey) && failedUsersHour.size >= cfg.dedupeMax) failedUsersHour.delete(failedUsersHour.keys().next().value);
+      failedUsersHour.set(uKey, now);
+      if (failHour.get('g') > cfg.alertFailHour && now - lastHourAlert > 3600 * 1000) {
+        lastHourAlert = now;
+        cfg.log(`ALERT failed logins over ${cfg.alertFailHour} in one hour`);
+      }
+      let users = 0;
+      for (const t of failedUsersHour.values()) if (now - t < 3600 * 1000) users += 1;
+      if (users > cfg.alertUsersHour && now - lastUsersAlert > 3600 * 1000) {
+        lastUsersAlert = now;
+        cfg.log(`ALERT over ${cfg.alertUsersHour} different usernames failed in one hour`);
       }
     } else if (out.status === 200) {
       if (!good.has(gKey) && good.size >= cfg.dedupeMax) good.delete(good.keys().next().value);

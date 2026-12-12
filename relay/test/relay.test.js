@@ -159,6 +159,37 @@ test('failed logins per user per day', async () => {
   s.close();
 });
 
+test('password spraying from one address refuses new logins from it, not working ones, not other addresses', async () => {
+  const s = await setup({ failPerUser: 100, failPerIp: 100, failGlobal: 100, sprayUsers: 3, trustProxy: true });
+  const from = (ip) => ({ 'X-Forwarded-For': ip });
+  assert.strictEqual((await post(s, 'balance', { user: 'dana', headers: from('10.1.1.1') })).status, 200);
+  for (let i = 0; i < 3; i++) await post(s, 'balance', { user: 's' + i, pass: 'bad', headers: from('10.1.1.1') });
+  assert.ok(s.logs.some((l) => /^ALERT 3 usernames failed from 10\.1\.1\.1/.test(l)));
+  const n = s.fake.calls.length;
+  assert.strictEqual((await post(s, 'balance', { user: 'erin', headers: from('10.1.1.1') })).status, 429);
+  assert.strictEqual(s.fake.calls.length, n);
+  assert.strictEqual((await post(s, 'balance', { user: 'dana', headers: from('10.1.1.1') })).status, 200);
+  assert.strictEqual((await post(s, 'balance', { user: 'erin', headers: from('10.2.2.2') })).status, 200);
+  s.close();
+});
+
+test('the same username failing again is not spraying', async () => {
+  const s = await setup({ failPerUser: 100, failPerUserDay: 100, failPerIp: 100, failGlobal: 100, sprayUsers: 3 });
+  for (let i = 0; i < 5; i++) await post(s, 'balance', { user: 'frank', pass: 'bad' + i });
+  assert.strictEqual((await post(s, 'balance', { user: 'gina' })).status, 200);
+  assert.ok(!s.logs.some((l) => /usernames failed from/.test(l)));
+  s.close();
+});
+
+test('hourly alert lines for failed logins and different failed usernames', async () => {
+  const s = await setup({ failPerUser: 100, failPerIp: 100, failGlobal: 100, sprayUsers: 100, alertFailHour: 3, alertUsersHour: 2 });
+  for (let i = 0; i < 4; i++) await post(s, 'balance', { user: 'h' + i, pass: 'bad' });
+  assert.ok(s.logs.some((l) => /^ALERT failed logins over 3 in one hour/.test(l)));
+  assert.ok(s.logs.some((l) => /^ALERT over 2 different usernames failed in one hour/.test(l)));
+  assert.strictEqual(s.logs.filter((l) => /in one hour/.test(l)).length, 2);
+  s.close();
+});
+
 test('only allowed addresses may call the relay', async () => {
   const s = await setup({ allowlist: true, loadZendeskCidrs: async () => ['216.198.0.0/18'], extraCidrs: [] });
   await new Promise((r) => setTimeout(r, 20));
