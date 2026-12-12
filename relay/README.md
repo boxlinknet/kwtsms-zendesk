@@ -44,8 +44,9 @@ Node 18 or newer. Put it behind an HTTPS proxy.
 | `MAX_MESSAGE_CHARS` | 1000 | message length cap |
 | `FAIL_PER_USER_MIN`, `FAIL_PER_USER_DAY`, `FAIL_PER_IP_MIN` | 5, 20, 10 | failed logins before that username or address is refused (a login that worked in the last 24 h is never refused) |
 | `FAIL_GLOBAL_MIN` | 60 | failed logins per minute over all users that write an `ALERT` log line (no lockout) |
-| `SPRAY_USERS`, `SPRAY_BLOCK_HOURS` | 4, 24 | this many different usernames failing from one address within 120 s refuse new logins from that address for the block time (logins that worked in the last 24 h still pass); writes an `ALERT` line |
+| `SPRAY_USERS`, `SPRAY_BLOCK_HOURS` | 4, 2 | this many different usernames failing from one address within 120 s refuse new logins from that address for the block time (logins that worked in the last 24 h still pass); writes an `ALERT` line |
 | `ALERT_FAIL_HOUR`, `ALERT_USERS_HOUR` | 30, 10 | failed logins per hour, and different failed usernames per hour, above which an `ALERT` line is written (at most one each per hour) |
+| `RELAY_LOCAL_ADDRESS` | (default) | source IP address for calls to the kwtSMS API, for a host with several addresses; the relay refuses to start if it is not an IP |
 | `ALLOW_ZENDESK_IPS` | on | only Zendesk's published egress ranges may call the relay; set `0` to turn off (tests only) |
 | `ZENDESK_IPS_URL` | `https://support.zendesk.com/ips` | where the ranges are read, every 6 hours; the last good list is kept |
 | `ALLOW_EXTRA_CIDRS` | unset | extra IPv4 ranges allowed, comma separated (for example a test machine) |

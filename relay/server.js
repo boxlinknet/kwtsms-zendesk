@@ -16,6 +16,8 @@
 // the invocation id so a Zendesk retry never sends (or charges) twice.
 
 const http = require('node:http');
+const https = require('node:https');
+const net = require('node:net');
 const crypto = require('node:crypto');
 const { validatePhoneInput, cleanMessage, buildUserAgent } = require('kwtsms');
 
@@ -38,6 +40,8 @@ function defaultConfig() {
     maxBody: 16 * 1024,
     maxMessage: envInt('MAX_MESSAGE_CHARS', 1000),
     upstreamTimeoutMs: 8000,
+    // Source address for calls to the API (a host with several addresses can give the relay its own); empty = default.
+    localAddress: process.env.RELAY_LOCAL_ADDRESS || '',
     failPerUser: envInt('FAIL_PER_USER_MIN', 5),
     failPerUserDay: envInt('FAIL_PER_USER_DAY', 20),
     failPerIp: envInt('FAIL_PER_IP_MIN', 10),
@@ -47,7 +51,8 @@ function defaultConfig() {
     // refuses new (not recently working) logins from that address for the block time.
     sprayUsers: envInt('SPRAY_USERS', 4),
     sprayWindowMs: 120 * 1000,
-    sprayBlockMs: envInt('SPRAY_BLOCK_HOURS', 24) * 3600 * 1000,
+    // Short by default: Zendesk addresses are shared and the working-logins list is lost on a restart.
+    sprayBlockMs: envInt('SPRAY_BLOCK_HOURS', 2) * 3600 * 1000,
     // Alert lines only (for the host's monitoring): failed logins per hour, different failed usernames per hour.
     alertFailHour: envInt('ALERT_FAIL_HOUR', 30),
     alertUsersHour: envInt('ALERT_USERS_HOUR', 10),
@@ -115,6 +120,44 @@ class Counters {
   sweep(now = Date.now()) {
     for (const [k, e] of this.map) if (now - e.start >= this.windowMs) this.map.delete(k);
   }
+}
+
+// POST to the API. No redirects, a total time limit, at most 1 MB read, optional source address.
+function postJson(urlStr, body, headers, timeoutMs, localAddress) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const mod = u.protocol === 'https:' ? https : http;
+    let done = false;
+    const finish = (err, text) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (err) reject(err); else resolve(text);
+    };
+    const opts = { method: 'POST', headers: { ...headers, 'Content-Length': Buffer.byteLength(body) } };
+    if (localAddress) opts.localAddress = localAddress;
+    const req = mod.request(u, opts, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400) { res.resume(); finish(new Error('redirect')); req.destroy(); return; }
+      const chunks = [];
+      let size = 0;
+      res.on('data', (c) => {
+        size += c.length;
+        if (size > 1024 * 1024) { finish(new Error('too large')); req.destroy(); return; }
+        chunks.push(c);
+      });
+      res.on('end', () => finish(null, Buffer.concat(chunks).toString('utf8')));
+      res.on('error', (e) => finish(e));
+      res.on('aborted', () => finish(new Error('aborted')));
+    });
+    const timer = setTimeout(() => {
+      const e = new Error('timeout');
+      e.name = 'TimeoutError';
+      finish(e);
+      req.destroy();
+    }, timeoutMs);
+    req.on('error', (e) => finish(e));
+    req.end(body);
+  });
 }
 
 function parseBasic(header) {
@@ -240,17 +283,11 @@ function createRelay(overrides = {}) {
 
   // One call to the real API. Never retried. Returns { status, body } (body is a JSON string).
   async function callApi(endpoint, payload) {
-    let r;
     let text;
     try {
-      r = await fetch(`${cfg.apiBase}/${endpoint}/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': userAgent },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(cfg.upstreamTimeoutMs),
-        redirect: 'error',
-      });
-      text = await r.text();
+      text = await postJson(`${cfg.apiBase}/${endpoint}/`, JSON.stringify(payload),
+        { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': userAgent },
+        cfg.upstreamTimeoutMs, cfg.localAddress);
     } catch (e) {
       return failBody(e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'upstream');
     }
@@ -408,6 +445,10 @@ if (require.main === module) {
   const { server, cfg } = createRelay();
   if (cfg.trustProxy && !/^(127\.\d+\.\d+\.\d+|::1|localhost)$/.test(cfg.host)) {
     console.error('refused: TRUST_PROXY needs HOST on loopback (anyone reaching the port could fake X-Forwarded-For)');
+    process.exit(1);
+  }
+  if (cfg.localAddress && !net.isIP(cfg.localAddress)) {
+    console.error('refused: RELAY_LOCAL_ADDRESS is not an IP address');
     process.exit(1);
   }
   server.listen(cfg.port, cfg.host, () => console.log(`kwtsms relay listening on ${cfg.host}:${cfg.port}`));

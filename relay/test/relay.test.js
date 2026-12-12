@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { createRelay } = require('../server');
 
-// Fake kwtSMS API: password "good" works, anything else is ERR003. Password "slow" never answers in time.
+// Fake kwtSMS API: password "good" works, anything else is ERR003. "slow" never answers, "redirect" answers 302, "huge" sends over 1 MB.
 function startFake() {
   const calls = [];
   const server = http.createServer((req, res) => {
@@ -14,8 +14,10 @@ function startFake() {
     req.on('data', (c) => { b += c; });
     req.on('end', () => {
       const body = JSON.parse(b || '{}');
-      calls.push({ url: req.url, body, ua: req.headers['user-agent'] });
+      calls.push({ url: req.url, body, ua: req.headers['user-agent'], from: req.socket.remoteAddress });
       if (body.password === 'slow') return; // hang
+      if (body.password === 'redirect') { res.writeHead(302, { Location: 'https://example.invalid/' }); res.end(); return; }
+      if (body.password === 'huge') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('"' + 'x'.repeat(1100 * 1024) + '"'); return; }
       const send = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
       if (body.password !== 'good') return send({ result: 'ERROR', code: 'ERR003', description: 'Authentication error' });
       if (req.url === '/API/balance/') return send({ result: 'OK', available: 12.5, purchased: 100 });
@@ -313,4 +315,20 @@ test('canary password never reaches stdout or stderr', async () => {
   fake.server.close(); fake.server.closeAllConnections();
   assert.ok(out2.includes('POST /API/balance/'));
   for (const needle of [canary, 'canaryuser', 'canary-msg', '96555555555']) assert.ok(!out2.includes(needle), needle);
+});
+
+test('API calls leave from RELAY_LOCAL_ADDRESS when set', async () => {
+  const s = await setup({ localAddress: '127.0.0.2' });
+  assert.strictEqual((await post(s, 'balance')).status, 200);
+  assert.strictEqual(s.fake.calls[0].from, '127.0.0.2');
+  s.close();
+});
+
+test('an API redirect or an oversized answer is an upstream error, never followed or kept', async () => {
+  const s = await setup({ failPerUser: 100, failPerIp: 100 });
+  const r1 = await post(s, 'balance', { pass: 'redirect' });
+  assert.strictEqual(r1.status, 502);
+  const r2 = await post(s, 'balance', { pass: 'huge' });
+  assert.strictEqual(r2.status, 502);
+  s.close();
 });
