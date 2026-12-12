@@ -28,6 +28,11 @@ module.exports = {
   },
   resolve: {
     extensions: ['.js', '.jsx'],
+    // One React copy: Garden's peer install puts React 17 at the repo root, two copies break hooks (React error 321).
+    alias: {
+      react: path.resolve(__dirname, 'node_modules/react'),
+      'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
+    },
   },
   plugins: [
     new HtmlWebpackPlugin({
