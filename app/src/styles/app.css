@@ -1,5 +1,4 @@
-/* 2026-11-19 18:44 +03: base page styles, zendesk-go */
-/* 2026-12-06 10:06 +03: colour tokens, light on :root with the old literal as fallback, dark under [data-theme=dark] set by lib/theme.js from Zendesk's colorScheme, #2225 */
+/* Base page styles. Colour tokens: light on :root, dark under [data-theme=dark] (set by lib/theme.js from Zendesk's colour scheme). */
 :root {
   --kwt-surface: #fff;
   --kwt-text: #2f3941;

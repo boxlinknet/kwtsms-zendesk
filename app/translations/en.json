@@ -33,7 +33,7 @@
     "low_credit": "Low balance: {n} credits left. Top up to keep sending.",
     "sender_ids": "Sender IDs",
     "no_sender_ids": "No Sender ID found on this account.",
-    "test_mode_banner": "Test mode is ON. Nothing is delivered to a handset and no credits are used. Switch it off in Setup when you are ready.",
+    "test_mode_banner": "Test mode is ON. Nothing reaches the phone. Credits are held until you delete the test messages from the Queue in your kwtSMS account. Switch it off in Setup when you are ready.",
     "creds_missing": "Enter your kwtSMS API username and password in the app settings (Apps > Manage > kwtSMS).",
     "test_send": "Send test",
     "test_number": "Test number",
