@@ -21,6 +21,16 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { validatePhoneInput, cleanMessage, buildUserAgent } = require('kwtsms');
 
+// People who open the relay address in a browser go to the kwtSMS page about the Zendesk app.
+const HOME_URL = 'https://www.kwtsms.com/integrations/zendesk.html';
+const HOME_HEADERS = {
+  Location: HOME_URL,
+  'Content-Length': 0,
+  'Cache-Control': 'public, max-age=3600',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
 const ENDPOINTS = new Set(['balance', 'senderid', 'send']);
 const INVOCATION_HEADER = 'x-zendesk-webhook-invocation-id';
 const AUTH_FAILED_CODE = 'ERR003';
@@ -303,6 +313,12 @@ function createRelay(overrides = {}) {
     if (req.method === 'GET' && url === '/health') {
       ctx.path = '/health';
       reply(res, 200, { status: 'ok' });
+      return;
+    }
+    if ((req.method === 'GET' || req.method === 'HEAD') && url === '/') {
+      ctx.path = '/';
+      res.writeHead(301, HOME_HEADERS);
+      res.end();
       return;
     }
     const m = /^\/API\/(balance|senderid|send)\/$/.exec(url);

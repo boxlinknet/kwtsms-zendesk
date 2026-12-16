@@ -11,6 +11,7 @@
 ## [Unreleased]
 
 ### Changed
+- The relay address opened in a browser now goes to the kwtSMS page about the Zendesk app.
 - Light and dark: the app follows the Zendesk agent workspace colour scheme (Garden theme plus our own colours).
 
 ## [0.6.0] - 2026-11-19

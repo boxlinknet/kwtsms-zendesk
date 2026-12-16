@@ -14,12 +14,13 @@ The login from the `Authorization: Basic` header is forwarded to the kwtSMS API 
 | `POST /API/senderid/` | sender IDs |
 | `POST /API/send/` | one SMS to one number (number and message are cleaned with the official `kwtsms` client helpers) |
 | `GET /health` | `{"status":"ok"}` |
+| `GET /`, `HEAD /` | 301 to https://www.kwtsms.com/integrations/zendesk.html, for people who open the address in a browser |
 
-Answers from the kwtSMS API are returned unchanged (HTTP 200 on OK, 422 on an API error). Every answer has `Cache-Control: no-store`.
+Answers from the kwtSMS API are returned unchanged (HTTP 200 on OK, 422 on an API error). Every API answer has `Cache-Control: no-store`.
 
 ## Guards
 
-- Only POST (and `GET /health`); body at most 16 KB; send takes exactly one number.
+- Only POST (and `GET /health`, `GET`/`HEAD /`); body at most 16 KB; send takes exactly one number.
 - Failed-login throttle per username, per source IP and globally (429 before the API is called).
 - Per-username send caps per minute and per day, in memory.
 - A send is deduplicated on the Zendesk `x-zendesk-webhook-invocation-id` header for 10 minutes, so a Zendesk retry never sends twice.

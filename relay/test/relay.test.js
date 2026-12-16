@@ -91,6 +91,25 @@ test('only POST on API paths; GET /health works; unknown paths 404', async () =>
   s.close();
 });
 
+test('front page: GET and HEAD / redirect anyone to the kwtSMS Zendesk page; other methods on / unchanged', async () => {
+  const s = await setup({ allowlist: true, loadZendeskCidrs: async () => ['216.198.0.0/18'], extraCidrs: [] });
+  for (const method of ['GET', 'HEAD']) {
+    const r = await fetch(`${s.url}/`, { method, redirect: 'manual' });
+    assert.strictEqual(r.status, 301, method);
+    assert.strictEqual(r.headers.get('location'), 'https://www.kwtsms.com/integrations/zendesk.html', method);
+    assert.strictEqual(r.headers.get('content-length'), '0', method);
+    assert.strictEqual((await r.arrayBuffer()).byteLength, 0, method);
+  }
+  assert.strictEqual((await fetch(`${s.url}/?x=1`, { redirect: 'manual' })).status, 301, 'query string ignored');
+  assert.strictEqual((await fetch(`${s.url}/`, { method: 'POST' })).status, 404);
+  assert.strictEqual((await fetch(`${s.url}/`, { method: 'PUT' })).status, 405);
+  assert.strictEqual((await fetch(`${s.url}/index.html`)).status, 405);
+  assert.strictEqual((await post(s, 'balance')).json.code, 'RELAY_FORBIDDEN', 'the allowlist still guards the API');
+  assert.ok(s.logs.includes(s.logs.find((l) => /^GET \/ 301 /.test(l))));
+  assert.strictEqual(s.fake.calls.length, 0);
+  s.close();
+});
+
 test('body over 16 KB is refused and not forwarded', async () => {
   const s = await setup();
   const r = await post(s, 'send', { raw: JSON.stringify(sendBody({ message: 'a'.repeat(17000) })) });
