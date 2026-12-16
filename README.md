@@ -40,15 +40,15 @@ Each trigger skips tickets tagged `no_sms`. Created and solved send once per tic
 
 ## Test mode
 
-Test mode is on by default: every trigger sends `test` = "1", so nothing is delivered and no credits are used. A banner shows while it is on. Switch it off in Setup, then press "Save settings to triggers". The Dashboard test send is always test mode.
+Test mode is on by default: every trigger sends `test` = "1", so nothing is delivered. kwtSMS holds the credits until you delete the test messages from the Queue in your kwtSMS account. A banner shows while it is on. Switch it off in Setup, then press "Save settings to triggers". The Dashboard test send is always test mode.
 
 ## Known limits
 
 - The Zendesk webhook log keeps 7 days. Trigger sends are not noted on the ticket; the once-only tag is the record.
 - A duplicate SMS is possible only if kwtSMS times out and Zendesk retries.
 - The reply trigger has no once-per-ticket guard; every public agent reply sends.
-- Sidebar sends are real sends (not test mode).
-- Login in headers (`Authorization: Basic` for the webhook, a header pair for the app proxy) needs the matching kwtSMS API support.
+- Sidebar sends follow the sidebar's own Test mode box, which is on by default.
+- kwtSMS calls go through the kwtSMS relay at zd.kwtsms.com, which accepts calls from Zendesk only.
 
 ## Development
 

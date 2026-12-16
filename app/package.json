@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "webpack serve --mode development",
-    "build": "webpack --mode production && cp manifest.json dist/ && cp -r translations dist/ && cp assets/logo.png assets/logo-small.png assets/icon_nav_bar.svg dist/assets/",
+    "build": "webpack --mode production && cp manifest.json dist/ && cp -r translations dist/ && cp assets/logo.png assets/logo-small.png assets/icon_nav_bar.svg assets/screenshot-0.png assets/screenshot-1.png assets/screenshot-2.png dist/assets/",
     "validate": "npx @zendesk/zcli apps:validate dist",
     "package": "npx @zendesk/zcli apps:package dist",
     "test": "node --test tests/*.test.js"
