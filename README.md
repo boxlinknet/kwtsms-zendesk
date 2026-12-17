@@ -12,6 +12,8 @@
 
 Send SMS from Zendesk through [kwtSMS](https://www.kwtsms.com/): automatically on ticket events, or by hand from the ticket sidebar. Your login goes through a small stateless kwtSMS relay that stores nothing.
 
+All kwtSMS integrations: [kwtsms.com/integrations](https://www.kwtsms.com/integrations/)
+
 ## How it connects
 
 Zendesk can send a login only in a header, and the kwtSMS API reads it only from the request body. A small stateless kwtSMS relay (`relay/`) sits between them: it takes the Basic login Zendesk sends, passes it to the kwtSMS API in memory, and stores and logs nothing.
