@@ -1,4 +1,4 @@
-// 2026-11-19 18:40 +03: tiny translator over translations/*.json (single source), zendesk-go
+// Tiny translator over translations/*.json (single source).
 const en = require('../../translations/en.json');
 const ar = require('../../translations/ar.json');
 

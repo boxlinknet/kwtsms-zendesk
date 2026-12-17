@@ -1,4 +1,4 @@
-// 2026-11-19 18:36 +03: Zendesk object management (webhook + triggers) over an injected zd(method,path,data), zendesk-go
+// Zendesk object management (webhook + triggers) over an injected zd(method,path,data).
 const { NAME_PREFIX, EVENTS, WEBHOOK_NAME } = require('./constants');
 const { buildWebhook, buildTrigger, parseTriggerConfig } = require('./builders');
 

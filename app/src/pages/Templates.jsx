@@ -1,4 +1,4 @@
-// 2026-11-19 18:54 +03: rewritten, EN + AR template per event with part counter, zendesk-go
+// English and Arabic template per event, with part counter.
 import React, { useState } from 'react';
 import { Button } from '@zendeskgarden/react-buttons';
 import { useApi } from '../hooks/useApi';

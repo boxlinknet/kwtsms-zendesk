@@ -1,7 +1,5 @@
 /*
 FILE:      app/src/lib/theme.js
-CREATED:   2026-12-06 10:06 +03
-TASK:      #2225
 AUTHOR:    M Alhassoun
 WHAT:      Reads the Zendesk colour scheme (light or dark) and keeps data-theme on <html> in step with it.
 WHY:       Zendesk agents can switch the workspace to dark mode; the app iframe must follow it (no hard-coded colours).

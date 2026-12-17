@@ -1,4 +1,4 @@
-// 2026-11-19 18:42 +03: shared state: admin check, existing webhook/triggers, config, zendesk-go
+// Shared state: admin check, existing webhook/triggers, config.
 import { useCallback, useEffect, useState } from 'react';
 import { useApi, isForbidden } from './useApi';
 import { listKwt, configFromTriggers } from '../lib/zendesk';

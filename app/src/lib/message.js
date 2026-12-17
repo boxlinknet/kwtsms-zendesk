@@ -1,4 +1,4 @@
-// 2026-11-19 18:32 +03: ported from server/services/message.js plus part counter, zendesk-go
+// Message cleaning and SMS part counter.
 const GSM7 = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
 const GSM7_EXT = '^{}\\[~]|€\f';
 

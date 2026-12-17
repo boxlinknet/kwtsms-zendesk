@@ -1,4 +1,4 @@
-// 2026-11-19 18:58 +03: ticket sidebar, manual "Send SMS to requester" + internal note, zendesk-go
+// Ticket sidebar: manual "Send SMS to requester" plus an internal note.
 import React, { useEffect, useState } from 'react';
 import { Button } from '@zendeskgarden/react-buttons';
 import { useApi } from '../hooks/useApi';
@@ -14,10 +14,10 @@ export default function Sidebar({ t }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
-  // 2026-11-19 19:00 +03: sender ID picked from the account list, send needs one, zendesk-go
+  // Sender ID picked from the account list; a send needs one.
   const [senders, setSenders] = useState([]);
   const [sender, setSender] = useState('');
-  // 2026-11-19 18:44 +03: sidebar test mode, on by default and remembered per browser; sidebar sends were always real, zendesk-go
+  // Sidebar test mode: on by default, remembered per browser.
   const [testMode, setTestMode] = useState(() => localStorage.getItem('kwtsms_sb_test') !== '0');
   const toggleTest = (v) => { setTestMode(v); localStorage.setItem('kwtsms_sb_test', v ? '1' : '0'); };
 

@@ -1,4 +1,4 @@
-// 2026-11-19 19:02 +03: rewritten, nav_bar tabs (Dashboard, Setup, Templates) or ticket sidebar by location, zendesk-go
+// nav_bar tabs (Dashboard, Setup, Templates) or the ticket sidebar, by location.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Tabs, TabList, Tab, TabPanel } from '@zendeskgarden/react-tabs';
 import Dashboard from './pages/Dashboard';
@@ -50,6 +50,6 @@ function Shell() {
 }
 
 export default function App() {
-  // 2026-12-06 10:06 +03: Themed wraps Shell (Garden theme + data-theme follow Zendesk dark mode), #2225
+  // Themed wraps Shell (Garden theme; data-theme follows Zendesk dark mode).
   return <ZafProvider><Themed><Shell /></Themed></ZafProvider>;
 }

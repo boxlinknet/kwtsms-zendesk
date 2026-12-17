@@ -1,4 +1,4 @@
-// 2026-11-19 18:31 +03: ported from server/services/phone.js (server removed), zendesk-go
+// Phone number normalize, verify, dedupe and mask.
 function normalize(phone) {
   if (!phone) return '';
   let cleaned = String(phone);

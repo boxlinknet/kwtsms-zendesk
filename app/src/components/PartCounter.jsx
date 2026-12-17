@@ -1,5 +1,5 @@
-// 2026-11-19 18:45 +03: live SMS part counter, zendesk-go
-// 2026-12-06 10:07 +03: muted text colour via var(--kwt-text-muted), #2225
+// Live SMS part counter.
+// Muted text colour via var(--kwt-text-muted).
 import React from 'react';
 import { countParts } from '../lib/message';
 

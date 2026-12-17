@@ -1,5 +1,5 @@
-// 2026-11-19 18:46 +03: rewritten, balance + sender IDs + test send via ZAF proxy, zendesk-go
-// 2026-12-06 10:07 +03: muted text colour via var(--kwt-text-muted), #2225
+// Balance, Sender IDs and test send through the ZAF proxy.
+// Muted text colour via var(--kwt-text-muted).
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '@zendeskgarden/react-buttons';
 import { useApi } from '../hooks/useApi';

@@ -1,4 +1,4 @@
-// 2026-12-06 10:06 +03: new, Garden ThemeProvider base and data-theme follow the Zendesk colour scheme (light/dark), #2225
+// Garden ThemeProvider base; data-theme follows the Zendesk colour scheme (light/dark).
 import React, { useEffect, useMemo, useState } from 'react';
 import { ThemeProvider, DEFAULT_THEME } from '@zendeskgarden/react-theming';
 import { useZafClient } from './hooks/useZafClient';
