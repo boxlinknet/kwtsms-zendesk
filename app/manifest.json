@@ -29,13 +29,15 @@
       "name": "kwtsms_username",
       "type": "text",
       "required": true,
-      "secure": true
+      "secure": true,
+      "scopes": ["basic_auth_username"]
     },
     {
       "name": "kwtsms_password",
       "type": "text",
       "required": true,
-      "secure": true
+      "secure": true,
+      "scopes": ["basic_auth_password"]
     }
   ],
   "domainWhitelist": [
