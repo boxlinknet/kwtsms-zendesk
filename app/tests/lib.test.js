@@ -1,4 +1,4 @@
-// 2026-11-19 19:10 +03: unit tests for the pure libs (no network), zendesk-go
+// Unit tests for the pure libs (no network).
 const test = require('node:test');
 const assert = require('node:assert');
 const { normalize, verify, deduplicate, mask } = require('../src/lib/phone');
@@ -8,7 +8,7 @@ const C = require('../src/lib/constants');
 const { configFromTriggers } = require('../src/lib/zendesk');
 
 test('normalize: separators, +, 00', () => {
-  assert.strictEqual(normalize('+965 9876-5432'), '96598765432');
+  assert.strictEqual(normalize('+965 5555-5555'), '96555555555');
   assert.strictEqual(normalize('00965XXXXXXXX'.replace(/X/g, '1')), '96511111111');
   assert.strictEqual(normalize('(965) 1234.5678'), '96512345678');
   assert.strictEqual(normalize(null), '');

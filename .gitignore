@@ -69,5 +69,6 @@ coverage/
 # Package manager
 *.tgz
 
-# relay tests are tracked
+# relay and app tests are tracked
 !relay/test/
+!app/tests/
