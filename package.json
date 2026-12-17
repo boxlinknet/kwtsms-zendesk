@@ -1,6 +1,6 @@
 {
   "name": "kwtsms-zendesk",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "kwtSMS SMS gateway app for Zendesk (no server)",
   "workspaces": [

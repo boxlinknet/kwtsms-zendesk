@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1] - Unreleased
+
+### Changed
+- Your kwtSMS login settings can only be used for the login to kwtSMS (Zendesk secure setting scopes).
+- Updated libraries.
+- Bug fixes.
+
 ## [0.7.0] - 2026-12-17
 
 ### Changed
