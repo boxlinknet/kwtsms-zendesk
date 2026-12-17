@@ -9,6 +9,8 @@
 - Setup shows where your login goes and where to see failed sends (the Zendesk webhook activity log).
 - Light and dark: the app follows the Zendesk agent workspace colour scheme (Garden theme plus our own colours).
 - Arabic texts use the kwtSMS portal terms.
+- The ticket sidebar says when a send was a test, also when Test mode in your kwtSMS account turned it into one.
+- The app is now named kwtSMS.
 - Bug fixes.
 
 ## [0.6.0] - 2026-11-19
