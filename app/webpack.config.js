@@ -1,5 +1,6 @@
 const path = require('path');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
+const TerserPlugin = require('terser-webpack-plugin');
 
 module.exports = {
   entry: './src/index.jsx',
@@ -25,6 +26,10 @@ module.exports = {
         use: ['style-loader', 'css-loader'],
       },
     ],
+  },
+  // License notices stay inside main.js: the Zendesk Marketplace refuses a main.js.LICENSE.txt asset.
+  optimization: {
+    minimizer: [new TerserPlugin({ extractComments: false, terserOptions: { compress: { passes: 2 } } })],
   },
   resolve: {
     extensions: ['.js', '.jsx'],
