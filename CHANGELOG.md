@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.7.0]
+## [0.7.0] - 2026-12-17
 
 ### Changed
 - Your kwtSMS API login now reaches kwtSMS through a small kwtSMS relay. Zendesk can only send a login in a header, and the relay turns it into what the kwtSMS API expects. It passes the login on in memory and stores nothing.
