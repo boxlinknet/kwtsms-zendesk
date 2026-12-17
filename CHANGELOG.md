@@ -7,12 +7,9 @@
 - Triggers are created inactive and you turn each one on. Test mode stays on by default.
 - If your Sender IDs cannot be loaded, Setup now says so instead of showing an empty list.
 - Setup shows where your login goes and where to see failed sends (the Zendesk webhook activity log).
-
-## [Unreleased]
-
-### Changed
-- The relay address opened in a browser now goes to the kwtSMS page about the Zendesk app.
 - Light and dark: the app follows the Zendesk agent workspace colour scheme (Garden theme plus our own colours).
+- Arabic texts use the kwtSMS portal terms.
+- Bug fixes.
 
 ## [0.6.0] - 2026-11-19
 
