@@ -5,7 +5,7 @@ import { useApi } from '../hooks/useApi';
 import { Banner, Field, inputStyle } from '../components/ui';
 import PartCounter from '../components/PartCounter';
 import { normalize, verify, mask } from '../lib/phone';
-import { cleanMessage } from '../lib/message';
+import { cleanMessage, sendKind } from '../lib/message';
 
 export default function Sidebar({ t }) {
   const { client, kwt, zd } = useApi();
@@ -42,8 +42,10 @@ export default function Sidebar({ t }) {
     const to = mask(num);
     try {
       const r = await kwt('send', { sender, mobile: num, message: text, test: testMode ? '1' : '0' });
-      await note(t('sb_note_ok', { num: to, id: r['msg-id'] || '-' }));
-      setResult({ ok: true, text: t('sb_sent', { id: r['msg-id'] || '-' }) });
+      const id = r['msg-id'] || '-';
+      const kind = sendKind(testMode, r);
+      await note(t({ test: 'sb_note_test', account_test: 'sb_note_acct', sent: 'sb_note_ok' }[kind], { num: to, id }));
+      setResult({ ok: true, warn: kind === 'account_test', text: t({ test: 'test_ok', account_test: 'sb_sent_acct', sent: 'sb_sent' }[kind], { id }) });
       setMsg('');
     } catch (e) {
       const code = e.code || e.message || String(e);
@@ -69,7 +71,7 @@ export default function Sidebar({ t }) {
       <label style={{ display: 'block', margin: '6px 0' }}><input type="checkbox" checked={testMode} onChange={(e) => toggleTest(e.target.checked)} /> {t('sb_test')}</label>
       {testMode && <Banner kind="warn">{t('sb_test_banner')}</Banner>}
       <Button isPrimary disabled={busy || !verify(num) || !text || !sender} onClick={send}>{busy ? t('sending') : t('send')}</Button>
-      {result && <Banner kind={result.ok ? 'ok' : 'error'}>{result.text}</Banner>}
+      {result && <Banner kind={result.warn ? 'warn' : result.ok ? 'ok' : 'error'}>{result.text}</Banner>}
     </div>
   );
 }

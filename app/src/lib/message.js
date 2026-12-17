@@ -35,4 +35,12 @@ function countParts(text) {
   return { encoding: 'unicode', length: len, parts, perPart: parts > 1 ? 67 : 70 };
 }
 
-module.exports = { cleanMessage, countParts };
+// Outcome of an accepted send: 'test' (test mode was asked), 'account_test' (a real send that the
+// account's own Test mode turned into a test: the answer says "test": true) or 'sent'.
+function sendKind(testMode, answer) {
+  if (testMode) return 'test';
+  const v = answer && answer.test;
+  return v === true || v === 1 || v === '1' ? 'account_test' : 'sent';
+}
+
+module.exports = { cleanMessage, countParts, sendKind };

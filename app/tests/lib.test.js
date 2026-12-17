@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { normalize, verify, deduplicate, mask } = require('../src/lib/phone');
-const { cleanMessage, countParts } = require('../src/lib/message');
+const { cleanMessage, countParts, sendKind } = require('../src/lib/message');
 const b = require('../src/lib/builders');
 const C = require('../src/lib/constants');
 const { configFromTriggers } = require('../src/lib/zendesk');
@@ -22,6 +22,15 @@ test('verify, dedupe, mask', () => {
   assert.ok(!verify('123'));
   assert.deepStrictEqual(deduplicate(['1', '1', '2']), ['1', '2']);
   assert.strictEqual(mask('96512345678'), 'XXXXXXXX678');
+});
+test('sendKind: test mode, account Test mode, real send', () => {
+  assert.strictEqual(sendKind(true, { result: 'OK' }), 'test');
+  assert.strictEqual(sendKind(true, { result: 'OK', test: true }), 'test');
+  assert.strictEqual(sendKind(false, { result: 'OK', test: true }), 'account_test');
+  assert.strictEqual(sendKind(false, { result: 'OK', test: 1 }), 'account_test');
+  assert.strictEqual(sendKind(false, { result: 'OK', test: false }), 'sent');
+  assert.strictEqual(sendKind(false, { result: 'OK' }), 'sent');
+  assert.strictEqual(sendKind(false, null), 'sent');
 });
 test('cleanMessage strips emoji, hidden chars, converts digits', () => {
   assert.strictEqual(cleanMessage('Hi \u{1F600}there​!'), 'Hi there!');
